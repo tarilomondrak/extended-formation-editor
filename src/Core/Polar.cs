@@ -1,0 +1,147 @@
+using System;
+using System.Globalization;
+
+namespace ExtendedFormationEditor.Core;
+
+/// <summary>
+/// Converts between Sea Power's horizontal station offsets and compass bearings.
+/// X points east and Z north in a fixed formation, or starboard and ahead in a
+/// rotating formation. All bearings are clockwise in degrees, all ranges in NM.
+/// </summary>
+internal static class Polar
+{
+    internal const double MaximumRangeNm = 200;
+    internal const double MaximumBearingDegrees = 360;
+
+    // Rounding each Unity component to a float introduces at most 2^-24 relative
+    // error for normal values. The same bound applies to the vector length.
+    internal const double StoredRangeRelativeError = 1.0 / (1 << 24);
+
+    // Sea Power's StationViewModel.UpdateStation scales the plot using this factor.
+    private const double UnityUnitsPerNauticalMile = 27.559496;
+    private const double RadiansPerDegree = Math.PI / 180;
+
+    /// <summary>Normalizes an angle into the interval [0, 360).</summary>
+    public static double Wrap(double degrees)
+    {
+        // C# preserves the sign of a negative dividend in a remainder.
+        return (degrees % 360 + 360) % 360;
+    }
+
+    /// <summary>Returns the horizontal distance from the leader in nautical miles.</summary>
+    public static double RangeNm(double x, double z)
+    {
+        double distanceInUnityUnits = Math.Sqrt(x * x + z * z);
+
+        return distanceInUnityUnits / UnityUnitsPerNauticalMile;
+    }
+
+    /// <summary>Converts a stored direction to a bearing in the displayed frame.</summary>
+    public static double BearingDegrees(double x, double z, double frameOffsetDegrees)
+    {
+        // Compass zero is +Z. Measuring towards +X puts east at 90 degrees.
+        double storedDegrees = Math.Atan2(x, z) / RadiansPerDegree;
+
+        return Wrap(storedDegrees + frameOffsetDegrees);
+    }
+
+    /// <summary>Angle to add when moving from stored to displayed bearings.</summary>
+    public static double FrameOffsetDegrees(
+        BearingReference stored, BearingReference selected, double headingDegrees)
+    {
+        // Both frames use north or the bow as zero. Matching frames cancel out.
+        double storageZeroDegrees = stored == BearingReference.RelativeToBow ? headingDegrees : 0;
+        double displayZeroDegrees = selected == BearingReference.RelativeToBow ? headingDegrees : 0;
+
+        return storageZeroDegrees - displayZeroDegrees;
+    }
+
+    /// <summary>Projects a displayed bearing and range into the stored X/Z frame.</summary>
+    public static (float x, float z) Position(
+        double bearingDegrees, double rangeNm, double frameOffsetDegrees)
+    {
+        double storedRadians = (bearingDegrees - frameOffsetDegrees) * RadiansPerDegree;
+        double distanceInUnityUnits = rangeNm * UnityUnitsPerNauticalMile;
+
+        // At zero bearing the whole offset is forward, hence cosine on Z.
+        float x = (float)(distanceInUnityUnits * Math.Sin(storedRadians));
+        float z = (float)(distanceInUnityUnits * Math.Cos(storedRadians));
+
+        return (x, z);
+    }
+
+    /// <summary>
+    /// Returns coordinates in the selected station-keeping frame. Untouched bearings
+    /// keep their grid direction at Apply; typed bearings already use the new frame.
+    /// </summary>
+    public static (float x, float z) CalculateEditedPosition(
+        float x, float z, double frameOffsetDegrees, double? bearingDegrees, double? rangeNm)
+    {
+        if (frameOffsetDegrees == 0 && !bearingDegrees.HasValue && !rangeNm.HasValue)
+        {
+            return (x, z);
+        }
+
+        double targetBearing = bearingDegrees ?? BearingDegrees(x, z, frameOffsetDegrees);
+        double targetRangeNm = rangeNm ?? RangeNm(x, z);
+
+        // The selected frame becomes the storage frame, so do not undo the rotation.
+        return Position(targetBearing, targetRangeNm, 0);
+    }
+
+    /// <summary>Displays whole compass degrees, wrapping rounded north to 000.</summary>
+    public static string FormatBearing(double degrees)
+    {
+        double rounded = Math.Round(degrees, MidpointRounding.AwayFromZero);
+
+        return Wrap(rounded).ToString("000", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Displays nautical miles to the nearest tenth, including trailing zeros.</summary>
+    public static string FormatRange(double rangeNm)
+    {
+        double rounded = Math.Round(rangeNm, 1, MidpointRounding.AwayFromZero);
+
+        return rounded.ToString("0.0", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Accepts one turn in either direction. Negative bearings are counterclockwise
+    /// from the selected reference, so -90° is 270° (port in the bow-relative frame).
+    /// </summary>
+    public static bool TryParseBearing(string text, out double degrees)
+    {
+        if (!TryParseDecimal(text, out degrees, NumberStyles.AllowLeadingSign) ||
+            double.IsNaN(degrees) || Math.Abs(degrees) > MaximumBearingDegrees)
+        {
+            return false;
+        }
+
+        if (degrees < 0)
+        {
+            degrees += MaximumBearingDegrees;
+        }
+
+        if (degrees == MaximumBearingDegrees)
+        {
+            degrees = 0;
+        }
+
+        return true;
+    }
+
+    /// <summary>Accepts positive station ranges in nautical miles up to the editor limit.</summary>
+    public static bool TryParseRange(string text, out double rangeNm)
+    {
+        return TryParseDecimal(text, out rangeNm) && rangeNm > 0 && rangeNm <= MaximumRangeNm;
+    }
+
+    internal static bool TryParseDecimal(
+        string text, out double value, NumberStyles extraStyles = NumberStyles.None)
+    {
+        string normalized = text.Trim().Replace(',', '.');
+
+        return double.TryParse(normalized, NumberStyles.AllowDecimalPoint | extraStyles,
+            CultureInfo.InvariantCulture, out value);
+    }
+}

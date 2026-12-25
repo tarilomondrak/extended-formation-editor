@@ -1,0 +1,134 @@
+# Extended Formation Editor
+
+Read [README.md](README.md) for supported features and installation. Before changing how the
+editor interacts with Sea Power, read [docs/architecture.md](docs/architecture.md).
+
+## Build and verification
+
+Run from the repository root with the .NET 10 SDK. The plugin targets `netstandard2.1`;
+the NUnit tests target `net10.0` and do not require a game installation.
+
+```powershell
+dotnet format whitespace . --folder --include src tests --verify-no-changes
+dotnet test tests -c Release
+```
+
+For integration changes, also run the packaging script on Windows with Sea Power and
+BepInEx 5 installed:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
+```
+
+The script discovers the game through Steam or accepts `-GamePath`. It runs the tests,
+builds the plugin and prepares `artifacts/<version>/ExtendedFormationEditor/` without
+installing it. Keep the version in `src/Plugin.cs` in sync with the project file.
+
+- Keep game files, dependencies, local reference material and build outputs out of Git.
+- Never install the plugin or modify a game installation as part of a build or test run.
+- Distinguish automated test results from in-game observations. The tests do not exercise
+  Harmony patches, Noesis events or Sea Power's navigation.
+
+## Project structure
+
+Use file-scoped namespaces matching the directory structure:
+
+| Directory | Namespace | Responsibility |
+| --- | --- | --- |
+| `src/` | `ExtendedFormationEditor` | Plugin lifecycle, editor session and game integration |
+| `src/Core/` | `ExtendedFormationEditor.Core` | Geometry, drafts and validation |
+| `src/UI/` | `ExtendedFormationEditor.UI` | Noesis controls and input handling |
+| `tests/` | `ExtendedFormationEditor.Tests` | Standalone NUnit tests |
+
+Both projects compile `src/Core/` directly. Keep it independent of Unity, Noesis, Sea Power,
+Harmony and BepInEx. Preserve single-DLL deployment and avoid a hard dependency on Keel.
+
+## Integration rules
+
+- Keep Harmony patches narrow and reversible. Leave native menu commands alone when the
+  target or menu structure is unsupported. Never infer the target from map selection.
+- Keep previews local. Revalidate the formation, leader and affected stations before issuing
+  orders. Only Apply may write changes to the game.
+- Keep live station orders separate from mission editing. Leave navigation, collision
+  avoidance and save handling to Sea Power.
+- Keep snapping in drag calculations, not numeric input or shared game methods. Preserve
+  full coordinate precision until display. Test north wraparound, rounding boundaries,
+  unit conversions and heading changes when modifying geometry.
+- Update the architecture guide when changing integration points or order semantics.
+
+## Code readability and maintainability
+
+All code must be written for human comprehension.
+
+Prioritise clarity, simplicity and maintainability over brevity,
+cleverness and premature optimisation.
+
+### Methods
+
+- Each method should have a single, clearly identifiable responsibility.
+- Aim for methods of 5–20 lines.
+- Reconsider methods exceeding 30 lines.
+- Extract meaningful operations into descriptively named methods.
+- Keep methods at a consistent level of abstraction.
+- Prefer early returns over deeply nested conditional statements.
+- Avoid more than two levels of nesting where practical.
+- Avoid extracting methods that merely obscure trivial operations.
+
+### Naming
+
+- Use descriptive names for variables, methods and classes.
+- Avoid abbreviations unless they are established domain terminology.
+- Include units in variable names where relevant.
+- Prefer names that communicate intent rather than implementation.
+- Avoid generic names such as data, temp, result and handler when
+  more meaningful names are available.
+
+### Formatting and whitespace
+
+- Use blank lines to separate logical steps within methods.
+- Group related statements together.
+- Add a blank line before a return following a block of calculations.
+- Avoid multiple statements on a single line.
+- Use braces for conditional statements and loops.
+- Prefer a maximum line length of 100 characters.
+- Break long method calls and expressions across multiple lines.
+- Avoid dense LINQ expressions and nested ternary operators.
+
+### Comments and documentation
+
+- Explain why code exists when the reasoning is not immediately obvious.
+- Document non-obvious behaviour of Sea Power and Unity.
+- Document assumptions about decompiled game code.
+- Explain coordinate transformations, mathematical formulas,
+  measurement units and reference frames.
+- Explain Harmony patches, including why the particular method
+  is being patched and what behaviour is expected.
+- Add XML documentation to public APIs and important domain concepts.
+- Avoid comments that merely repeat what the code does.
+- Keep comments up to date when modifying existing code.
+
+### Architecture
+
+- Separate domain logic from Unity and Sea Power integration.
+- Keep mathematical calculations independent of game state.
+- Keep Harmony patches thin and delegate to application logic.
+- Prefer small, cohesive classes with clear responsibilities.
+- Prefer composition over inheritance.
+- Avoid unnecessary abstractions and speculative extensibility.
+- Prefer explicit dependencies over hidden global state.
+- Use immutable data structures where practical.
+
+### Before completing a task
+
+Review all newly written and modified code for readability.
+
+Specifically check for:
+- Long methods that can be meaningfully decomposed.
+- Missing whitespace between logical operations.
+- Unclear or overly abbreviated names.
+- Unexplained mathematical calculations.
+- Unexplained game-specific behaviour.
+- Unnecessary complexity or duplication.
+
+Perform a readability refactoring pass before reporting completion.
+Run the formatter and existing tests after refactoring.

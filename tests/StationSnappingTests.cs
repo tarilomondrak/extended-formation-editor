@@ -1,0 +1,104 @@
+using ExtendedFormationEditor.Core;
+using NUnit.Framework;
+
+namespace ExtendedFormationEditor.Tests;
+
+internal sealed class StationSnappingTests
+{
+    private readonly PlotProjection plot = new(PlotScale.Default, 200);
+
+    [Test]
+    public void DefaultsLeaveFullPrecisionUntouched()
+    {
+        var snapping = new StationSnapping();
+        var free = plot.DragTarget(43, -72, BearingReference.GridNorth, 0);
+        var target = plot.DragTarget(43, -72, BearingReference.GridNorth, 0, snapping);
+
+        Assert.That(snapping.Enabled, Is.False);
+        Assert.That(snapping.BearingStepDegrees, Is.EqualTo(30));
+        Assert.That(snapping.RangeStepNm, Is.EqualTo(1));
+        Assert.That(target, Is.EqualTo(free));
+    }
+
+    [TestCase(32, 2.12, 30, 2)]
+    [TestCase(32.5, 2.25, 35, 2.5)]
+    [TestCase(357.5, 2.75, 0, 3)]
+    [TestCase(359, 0.01, 0, 0.5)]
+    [TestCase(-2.5, 0.25, 0, 0.5)]
+    [TestCase(-8, 1.49, 350, 1.5)]
+    public void RoundsClockwiseAndOutwardAtTies(
+        double bearing, double range, double expectedBearing, double expectedRange)
+    {
+        var snapping = new StationSnapping
+        {
+            Enabled = true,
+            BearingStepDegrees = 5,
+            RangeStepNm = 0.5
+        };
+        var target = snapping.Snap(bearing, range, 5);
+
+        Assert.That(target, Is.EqualTo((expectedBearing, expectedRange)));
+    }
+
+    [TestCase(2, 4)]
+    [TestCase(5, 5)]
+    [TestCase(10, 5)]
+    public void DropsBeyondThePlotRespectTheLastReachableIncrement(double step, double expected)
+    {
+        var snapping = new StationSnapping { Enabled = true, RangeStepNm = step };
+        var target = plot.DragTarget(800, 0, BearingReference.GridNorth, 0, snapping);
+
+        Assert.That(target.rangeNm, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void OversizedIncrementKeepsFreeRangeButStillSnapsBearing()
+    {
+        var snapping = new StationSnapping { Enabled = true, RangeStepNm = 10 };
+
+        Assert.That(snapping.Snap(38, 2.123, 5), Is.EqualTo((30.0, 2.123)));
+    }
+
+    [Test]
+    public void RepeatedPreviewsUseThePointerRatherThanThePreviousSnap()
+    {
+        var snapping = new StationSnapping { Enabled = true, RangeStepNm = 0.5 };
+        var first = plot.DragTarget(89, 0, BearingReference.GridNorth, 0, snapping);
+        var next = plot.DragTarget(90, 0, BearingReference.GridNorth, 0, snapping);
+        var back = plot.DragTarget(89, 0, BearingReference.GridNorth, 0, snapping);
+
+        Assert.That(first.rangeNm, Is.EqualTo(2));
+        Assert.That(next.rangeNm, Is.EqualTo(2.5));
+        Assert.That(back, Is.EqualTo(first));
+    }
+
+    [Test]
+    public void CentreRemainsAnInvalidDrop()
+    {
+        var snapping = new StationSnapping { Enabled = true };
+        var target = plot.DragTarget(0, 0, BearingReference.RelativeToBow, 37, snapping);
+
+        Assert.That(target.rangeNm, Is.Zero);
+    }
+
+    [Test]
+    public void LargePlotStillEnforcesOrderLimit()
+    {
+        var largePlot = new PlotProjection(PlotScale.Fit(new[] { 200.0 }), 200);
+        var snapping = new StationSnapping { Enabled = true, RangeStepNm = 10 };
+        var target = largePlot.DragTarget(200, 0, BearingReference.GridNorth, 0, snapping);
+
+        Assert.That(target.rangeNm, Is.EqualTo(200));
+    }
+
+    [TestCase(BearingReference.GridNorth, 37, 90)]
+    [TestCase(BearingReference.RelativeToBow, 37, 60)]
+    [TestCase(BearingReference.RelativeToBow, 50, 45)]
+    public void SnapsInTheSelectedFrame(BearingReference reference, double heading, double expected)
+    {
+        var snapping = new StationSnapping { Enabled = true, BearingStepDegrees = 15 };
+        var target = plot.DragTarget(80, 0, reference, heading, snapping);
+
+        Assert.That(target, Is.EqualTo((expected, 2.0)));
+    }
+}

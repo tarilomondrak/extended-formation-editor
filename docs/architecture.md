@@ -1,0 +1,147 @@
+# Extended Formation Editor architecture
+
+The editor replaces the **Edit Formation** command for supported surface formations in a
+running battle. It owns the editing session and previews. Sea Power owns the formation,
+station assignments, navigation and saved game. **Apply is the only path from an editor
+draft to a live order.**
+
+The integration points below describe v1.0.0 on Sea Power build `27444012` (3D globe).
+See the [README](../README.md) for compatibility and build instructions.
+
+## Component map
+
+```mermaid
+flowchart TD
+    Plugin --> FormationMenus
+    FormationMenus -->|Right-clicked formation| FormationEditor
+    FormationEditor --> FormationSnapshot
+    FormationEditor --> EditorWindow
+    EditorWindow --> StationPanel
+    EditorWindow --> FormationPlot
+    StationPanel --> StationRow
+    FormationPlot -->|Drop| StationRow
+    StationRow --> StationDraft
+    StationDraft --> StationPreview
+    StationPreview -->|Display only| FormationPlot
+    FormationEditor -->|Apply| StationOrderService
+    StationOrderService -->|Validated orders| UnitFormation
+```
+
+- [Plugin](../src/Plugin.cs) is the BepInEx entry point. `Awake` creates the editor and installs
+  the Harmony patches. `Update` forwards Unity frames, including while paused. `OnDestroy`
+  removes this plugin's patches and closes the window.
+- [FormationEditor](../src/FormationEditor.cs) coordinates one window, its menu target,
+  pending edits and the selected bearing reference. Snapping preferences belong to this
+  longer-lived object, so closing the window does not reset them.
+- [UI](../src/UI/) builds the Noesis controls in code. `EditorWindow` hosts `FormationPlot`
+  and `StationPanel`. A `StationRow` connects an occupied game station to its numeric fields,
+  draft and preview. `FormationSummary` handles the name field and navigation readout.
+- [Core](../src/Core/) contains the geometry, snapping and draft logic. The plugin and the
+  [test project](../tests/ExtendedFormationEditor.Tests.csproj) compile these sources directly.
+  This keeps the runtime package to one DLL and allows tests without game assemblies.
+
+## Opening the editor
+
+[FormationMenus](../src/FormationMenus.cs) installs two Harmony postfixes. They run after the
+native menus are built, before Noesis binds the returned items.
+
+| Sea Power entry point | Where the command lives | Target |
+| --- | --- | --- |
+| `SeaPower.UnitFormation.GetContextMenuItems` | Top-level `EditFormation` item | The formation instance |
+| `SeapowerUI.ViewModels.ObjectBaseViewModel.GetContextMenuItems` | `EditFormation` inside `Formation` | The clicked vessel's formation |
+
+`ContextMenuItem` exposes a translated label rather than a localisation key. The postfixes
+resolve the expected labels with `LanguageResourceHandler.getText` and replace only the
+matching leaf item's `Command`. The native label, ordering and enabled state remain intact.
+Unsupported targets and unrecognised menu structures retain the original command.
+
+A right-click need not change map selection. The command captures the target and, for the ship
+menu, checks that the vessel is still commandable and belongs to that formation when clicked.
+`FormationEditor.OpenWindow` checks the host and formation again. It brings an existing window
+forward rather than creating a second session. Pending edits block switching formations.
+
+[EditorWindow](../src/UI/EditorWindow.cs) uses `SeapowerUI.Window`, the `WindowLayoutNoScroll`
+template and `WindowHostCommands.OpenWindowCommand` on `MainGameView.Instance`. The mod does not
+patch the shared window host or replace `FormationView`, which is also used in mission authoring.
+
+## Live state and input
+
+[FormationSnapshot](../src/FormationSnapshot.cs) captures the formation, leader station, leader
+vessel and stored bearing reference. The snapshot is not a copy of the simulation. The leader's
+`Heading.Value` and `UnitFormation.MaxFormationSpeed.Value` remain live. A speed of
+`float.MaxValue` means no limit has been calculated yet; the header shows a dash.
+
+The editor polls live state every 200 ms using `Time.unscaledTime`. A leader or reference
+change invalidates the snapshot. For a current snapshot, each row checks the station's
+membership, occupant and original `StationPosition`, as well as command eligibility. The leader,
+disabled stations, independent ships, rotation overrides and height-controlled formations are
+not editable. Locking a row cancels active interaction but preserves its pending edits.
+
+[StationPanel](../src/UI/StationPanel.cs) sets Sea Power's `InputHandler.typingActive` and
+`typingElement` while editing text. It only clears those flags if the field still owns them.
+`MainGameView` consumes Tab before child controls receive it, so `FormationEditor` polls Unity
+keyboard input and delegates Tab and Shift+Tab navigation to the panel.
+
+## From input to preview
+
+The plot shows **assigned offsets from the leader**, not the ships' current world positions.
+Both editing paths converge on [StationDraft](../src/Core/StationDraft.cs):
+
+- **Numeric input:** [StationRow](../src/UI/StationRow.cs) passes text changes to the draft.
+  [StationPreview](../src/Core/StationPreview.cs) uses `TryGetTarget` to resolve the proposed
+  position. Incomplete text leaves the last valid preview visible but still blocks Apply.
+- **Dragging:** [StationDrag](../src/UI/StationDrag.cs) captures the pointer on the plot canvas.
+  [PlotProjection](../src/Core/PlotProjection.cs) converts the unsnapped pointer destination to
+  the selected frame before optional snapping. While dragging, only the marker moves. A valid
+  drop updates the draft and both fields together. Losing capture discards the temporary move.
+
+Display rounding must not replace the original vector or the untouched coordinate of a drag.
+Noesis can raise `TextChanged` synchronously when the editor fills in the fields, so `StationRow`
+guards those writes. Neither path writes the native `StationViewModel.X` or `.Z` properties:
+each setter can independently commit a live station change.
+
+### Coordinates and bearing references
+
+[Polar](../src/Core/Polar.cs) converts horizontal station vectors using 27.559496 Unity units
+per nautical mile. Bearings increase clockwise. `UnitFormation.RotateStationsAroundLeader`
+identifies how Sea Power interprets stored coordinates:
+
+| Stored reference | X | Z | Grid bearing |
+| --- | --- | --- | --- |
+| Grid north (`false`) | East | North | Stored bearing |
+| Relative to bow (`true`) | Starboard | Ahead | Stored bearing plus leader heading |
+
+The plot stays north-up. Screen Y increases downwards, so north projects to negative Y.
+For example, with the leader heading 090°, a station directly ahead appears to the right.
+Dragging to the right in that frame produces a bow-relative bearing of 000°, not 090°.
+The selected reference can differ from the stored reference until Apply.
+
+## Applying changes
+
+1. `FormationEditor.Apply` checks the [name draft](../src/Core/FormationNameDraft.cs) for a
+   blank or conflicting rename. A rename alone does not require any station orders.
+2. [StationOrderService.TryApply](../src/StationOrderService.cs) rechecks the menu target,
+   command eligibility, leader and original storage frame. It samples heading once for the
+   batch, revalidates affected rows and resolves their drafts again. It never uses the cached
+   preview as an order. All orders must pass validation before the first is issued.
+3. For ordinary edits, only changed follower targets receive orders. For a reference change,
+   unedited stations keep their grid positions at the sampled heading. Locked followers or
+   vacant stations block the change. The service sets `RotateStationsAroundLeader` and reissues
+   every follower's order because each existing navigation task retains its original mode.
+4. `UnitFormation.ChangeStationPosition` replaces the ship's waypoints with a moving relative
+   target. The service preserves the vertical component and passes `setStationHeight: false`.
+   Calls are sequential: validation prevents a bad draft from starting the batch, but a runtime
+   failure cannot roll back orders Sea Power has already accepted.
+5. After successful station processing, the editor writes any changed `UnitFormation.Name` and
+   reloads the assignments. **Revert** only reloads live state; it cannot undo issued orders.
+
+Sea Power handles collision avoidance, station keeping and persistence, including rounding on
+save. The mission editor uses a different geographic position writer. Do not route mission
+edits through this live order service or patch shared navigation methods for editor behaviour.
+
+## When Sea Power changes
+
+Check the two menu signatures and item structure, Noesis window resources, input routing,
+station eligibility, coordinate conventions and waypoint behaviour against the new build.
+The [standalone tests](../tests/) cover domain logic, not the native UI or navigation. Verify
+both menu paths and the effect of Apply in a live mission before claiming compatibility.

@@ -1,0 +1,29 @@
+root = true
+
+[*]
+end_of_line = lf
+
+[*.cs]
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+max_line_length = 100
+
+# Braces
+csharp_new_line_before_open_brace = all
+csharp_prefer_braces = true:warning
+
+# Readability
+csharp_preserve_single_line_blocks = false
+csharp_preserve_single_line_statements = false
+
+# Newlines
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+csharp_new_line_between_query_expression_clauses = true
+
+# Expression-bodied methods
+csharp_style_expression_bodied_methods = false:suggestion
+csharp_style_expression_bodied_constructors = false:suggestion
