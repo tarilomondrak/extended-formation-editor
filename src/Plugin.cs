@@ -11,9 +11,9 @@ namespace ExtendedFormationEditor;
 [BepInPlugin(PluginId, DisplayName, Version)]
 public sealed class Plugin : BaseUnityPlugin
 {
-    private const string PluginId = "nl.rouw.extendedformationeditor";
+    private const string PluginId = "io.github.tarilomondrak.extendedformationeditor";
     internal const string DisplayName = "Extended Formation Editor";
-    private const string Version = "1.0.0";
+    private const string Version = "1.0.1";
 
     private readonly Harmony harmony = new(PluginId);
     private FormationEditor editor;
