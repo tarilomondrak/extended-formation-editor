@@ -32,6 +32,18 @@ installing it. Keep the version in `src/Plugin.cs` in sync with the project file
 - Distinguish automated test results from in-game observations. The tests do not exercise
   Harmony patches, Noesis events or Sea Power's navigation.
 
+## Changelog
+
+- Record player-visible changes in `CHANGELOG.md` under `## Unreleased` in the same commit
+  as the change. Omit internal refactoring that does not affect players.
+- Start each bullet with `**Added:**`, `**Changed:**`, `**Fixed:**` or `**Removed:**`.
+  Keel skips category headings and reads each physical line separately, so keep each entry
+  on one line. Put the most important change first.
+- For an approved release, move the entries under `## X.Y.Z - YYYY-MM-DD`, newest first.
+  Leave `## Unreleased` at the top without a version number so Keel skips it.
+- Package the complete changelog beside the DLL. Reuse the release entries for GitHub and
+  Steam Workshop notes, which Keel prefers over the bundled file for Workshop installs.
+
 ## Project structure
 
 Use file-scoped namespaces matching the directory structure:

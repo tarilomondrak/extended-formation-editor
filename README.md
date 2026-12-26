@@ -4,6 +4,8 @@ Plan and preview surface formations during a battle in _Sea Power: Naval Combat 
 The mod opens from the game's **Edit Formation** command. Drag ships into position or type exact
 bearings and ranges, then choose when to issue the orders.
 
+See the [changelog](CHANGELOG.md) for release notes and unreleased changes.
+
 ## Features
 
 - See assigned stations, ship names and the leader's heading on a north-up plot that scales to fit.
