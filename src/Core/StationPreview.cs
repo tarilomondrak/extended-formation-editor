@@ -6,14 +6,14 @@ namespace ExtendedFormationEditor.Core;
 /// </summary>
 internal sealed class StationPreview
 {
-    private readonly StationDraft draft;
+    private readonly CoordinateDraft draft;
     private readonly BearingReference storedReference;
 
     internal BearingReference Reference { get; }
     internal (float x, float z) Position { get; private set; }
     internal double RangeNm => Polar.RangeNm(Position.x, Position.z);
 
-    internal StationPreview(StationDraft draft, BearingReference storedReference,
+    internal StationPreview(CoordinateDraft draft, BearingReference storedReference,
         BearingReference selectedReference, double headingDegrees)
     {
         this.draft = draft;

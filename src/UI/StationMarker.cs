@@ -1,3 +1,4 @@
+using System;
 using ExtendedFormationEditor.Core;
 using Noesis;
 
@@ -6,6 +7,9 @@ namespace ExtendedFormationEditor.UI;
 /// <summary>Displays the last valid preview of one station on the north-up plot.</summary>
 internal sealed class StationMarker
 {
+    private const float LabelAbovePixels = -24;
+    private const float LabelBelowPixels = 6;
+
     private readonly StationPreview preview;
     private readonly Ellipse dot;
     private readonly TextBlock label;
@@ -34,20 +38,19 @@ internal sealed class StationMarker
         dot.Opacity = editable ? 1 : 0.7f;
     }
 
-    internal void BindInput(StationRow row, StationDrag drag)
+    internal void BindInput(EditableStation station, StationDrag drag, Action selectBearing)
     {
         // Give the small dot a forgiving grab area without enlarging its visible footprint.
         var hitArea = AddDot(new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)), 16);
         hitArea.MouseLeftButtonDown += (_, click) =>
         {
             click.Handled = true;
-            if (row.IsEditable)
+            if (station.IsEditable)
             {
-                row.SelectBearing();
-                drag.Begin(row, this, click);
+                selectBearing();
+                drag.Begin(station, this, click);
             }
         };
-
     }
 
     internal void Position(PlotProjection projection, float headingDegrees)
@@ -56,7 +59,7 @@ internal sealed class StationMarker
         {
             // The leader stays at the origin with its name opposite the heading line.
             bool arrowPointsDown = headingDegrees > 90 && headingDegrees < 270;
-            Canvas.SetTop(label, arrowPointsDown ? -24 : 6);
+            Canvas.SetTop(label, arrowPointsDown ? LabelAbovePixels : LabelBelowPixels);
             return;
         }
 
@@ -69,7 +72,7 @@ internal sealed class StationMarker
         var (right, down) = projection.StationOffset(x, z, preview.Reference, headingDegrees);
         Canvas.SetLeft(Root, (float)right);
         Canvas.SetTop(Root, (float)down);
-        Canvas.SetTop(label, 6);
+        Canvas.SetTop(label, LabelBelowPixels);
     }
 
     private Ellipse AddDot(Brush brush, float diameter)

@@ -10,6 +10,11 @@ if (!(Test-Path "$GamePath\BepInEx\core\BepInEx.dll")) {
 }
 
 $root = Split-Path $PSScriptRoot
+dotnet format whitespace "$root\ExtendedFormationEditor.slnx" --no-restore --verify-no-changes
+if ($LASTEXITCODE) {
+    throw 'Check formatting with: dotnet format whitespace ExtendedFormationEditor.slnx --no-restore'
+}
+
 dotnet test "$root\tests" -c Release
 if ($LASTEXITCODE) {
     throw 'Tests failed'

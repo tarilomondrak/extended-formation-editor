@@ -10,32 +10,17 @@ namespace ExtendedFormationEditor.UI;
 /// <summary>North-up plot for selecting and dragging station drafts.</summary>
 internal sealed class FormationPlot
 {
-    private const int SpokeStepDegrees = 30;
-    private const float LabelWidth = 62;
-    private const float LabelHeight = 20;
-    private const float LabelGap = 3;
-
-    private readonly Ellipse[] rings = new Ellipse[PlotScale.RingCount];
-    private readonly Line[] diameters = new Line[180 / SpokeStepDegrees];
-    private readonly TextBlock north = CreateLabel();
-    private readonly TextBlock east = CreateLabel();
-    private readonly TextBlock south = CreateLabel();
-    private readonly TextBlock west = CreateLabel();
+    private readonly PlotGrid grid;
     private readonly Canvas overlay = new();
     private readonly Dictionary<StationPreview, StationMarker> markers = new();
     private readonly StationHighlight highlight = new();
     private readonly StationDrag drag;
-    private StationMarker activeMarker;
     private readonly Brush highlightBrush;
     private readonly Brush followerBrush;
     private readonly Brush lockedBrush;
     private readonly HeadingArrow arrow;
-    private PlotScale scale = PlotScale.Default;
-    private float headingDegrees;
-    private float radius;
-
     private readonly StationSnapping snapping;
-        private readonly Canvas canvas = new()
+    private readonly Canvas canvas = new()
     {
         Margin = new Thickness(EditorStyle.PanelInset),
         ClipToBounds = true,
@@ -43,22 +28,28 @@ internal sealed class FormationPlot
         Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0))
     };
 
+    private StationMarker activeMarker;
+    private PlotScale scale = PlotScale.Default;
+    private float headingDegrees;
+    private float radiusPixels;
+
     internal Grid Root { get; } = new();
+    internal event Action<EditableStation> BearingFocusRequested;
 
     internal FormationPlot(MainGameView host, StationSnapping snapping)
     {
         this.snapping = snapping;
         AddPlotLayout(host.TryFindResource("Brush.Border.Normal") as Brush);
-        InitializeCanvas(host);
+        grid = new PlotGrid(canvas, host.TryFindResource("Brush.TextBox.Foreground") as Brush);
+        grid.SetScale(scale);
 
         highlightBrush = host.TryFindResource("Brush.Foreground.Highlight") as Brush;
         followerBrush = host.TryFindResource("Brush.Button.BackgroundOver") as Brush;
         lockedBrush = host.TryFindResource("Brush.Foreground.Normal") as Brush;
         arrow = new HeadingArrow(highlightBrush);
         canvas.Children.Add(overlay);
-        highlight.BearingLine.IsHitTestVisible = false;
-        highlight.Marker.IsHitTestVisible = false;
-        drag = new StationDrag(canvas, overlay, PositionStations);
+
+        drag = new StationDrag(canvas, overlay, PositionStations, FinishDrag);
         canvas.MouseLeftButtonDown += (_, click) =>
         {
             canvas.Focus();
@@ -70,22 +61,14 @@ internal sealed class FormationPlot
     private void AddPlotLayout(Brush separator)
     {
         var controls = new SnappingControls(snapping, separator);
-        Root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        Root.RowDefinitions.Add(new RowDefinition
+        {
+            Height = new GridLength(1, GridUnitType.Star)
+        });
         Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Root.Children.Add(canvas);
         Grid.SetRow(controls.Root, 1);
         Root.Children.Add(controls.Root);
-    }
-
-    private void InitializeCanvas(MainGameView host)
-    {
-        // Match the native FormationView bullseye without binding its live station controls.
-        AddGrid(host.TryFindResource("Brush.TextBox.Foreground") as Brush);
-        canvas.Children.Add(north);
-        canvas.Children.Add(east);
-        canvas.Children.Add(south);
-        canvas.Children.Add(west);
-        SetScale(PlotScale.Default);
     }
 
     internal void ClearStations()
@@ -98,15 +81,15 @@ internal sealed class FormationPlot
         SetScale(PlotScale.Default);
     }
 
-    internal void ShowAssignments(
-        IEnumerable<StationRow> rows, FormationSnapshot snapshot, float headingDegrees)
+    internal void ShowAssignments(IEnumerable<EditableStation> stations, float headingDegrees)
     {
         this.headingDegrees = headingDegrees;
         overlay.Children.Add(arrow.Root);
+        // Draw the bearing line behind the ships and the selection dot above them.
         overlay.Children.Add(highlight.BearingLine);
-        foreach (StationRow row in rows)
+        foreach (EditableStation station in stations)
         {
-            AddMarker(row, snapshot);
+            AddMarker(station);
         }
 
         overlay.Children.Add(highlight.Marker);
@@ -114,25 +97,40 @@ internal sealed class FormationPlot
         PositionStations();
     }
 
-    private void AddMarker(StationRow row, FormationSnapshot snapshot)
+    private void AddMarker(EditableStation station)
     {
-        bool isLeader = row.Station == snapshot.Leader;
         var marker = new StationMarker(
-            row.Ship.DisplayNameShort, highlightBrush, isLeader, row.Preview);
-        markers.Add(row.Preview, marker);
-        if (!isLeader)
+            station.Ship.DisplayNameShort, highlightBrush, station.IsLeader, station.Preview);
+        markers.Add(station.Preview, marker);
+        if (!station.IsLeader)
         {
-            UpdateFollowerStyle(row);
+            UpdateFollowerStyle(station);
         }
 
-        marker.BindInput(row, drag);
+        marker.BindInput(station, drag, () => BearingFocusRequested?.Invoke(station));
         overlay.Children.Add(marker.Root);
     }
 
-    internal void UpdateFollowerStyle(StationRow row)
+    private void FinishDrag(EditableStation station, MarkerDrag movement)
     {
-        StationMarker marker = markers[row.Preview];
-        marker.StyleFollower(row.IsEditable ? followerBrush : lockedBrush, row.IsEditable);
+        if (radiusPixels <= 0)
+        {
+            return;
+        }
+
+        var projection = new PlotProjection(scale, radiusPixels);
+        var target = movement.Target(projection, headingDegrees, snapping);
+        if (station.TrySetTarget(target.bearingDegrees, target.rangeNm))
+        {
+            BearingFocusRequested?.Invoke(station);
+        }
+    }
+
+    internal void UpdateFollowerStyle(EditableStation station)
+    {
+        StationMarker marker = markers[station.Preview];
+        Brush brush = station.IsEditable ? followerBrush : lockedBrush;
+        marker.StyleFollower(brush, station.IsEditable);
     }
 
     internal void HighlightStation(StationPreview preview)
@@ -145,7 +143,7 @@ internal sealed class FormationPlot
             return;
         }
 
-        if (radius > 0)
+        if (radiusPixels > 0)
         {
             highlight.ShowAt(activeMarker);
         }
@@ -179,11 +177,7 @@ internal sealed class FormationPlot
     private void SetScale(PlotScale scale)
     {
         this.scale = scale;
-        string range = Polar.FormatRange(scale.RadiusNm) + " NM";
-        north.Text = range;
-        east.Text = range;
-        south.Text = range;
-        west.Text = range;
+        grid.SetScale(scale);
     }
 
     internal void OnDraftChanged()
@@ -195,13 +189,13 @@ internal sealed class FormationPlot
 
     private void PositionStations()
     {
-        if (radius <= 0 || markers.Count == 0)
+        if (radiusPixels <= 0 || markers.Count == 0)
         {
             return;
         }
 
-        arrow.PointTo(headingDegrees, radius);
-        var projection = new PlotProjection(scale, radius);
+        arrow.PointTo(headingDegrees, radiusPixels);
+        var projection = new PlotProjection(scale, radiusPixels);
         foreach (StationMarker marker in markers.Values)
         {
             marker.Position(projection, headingDegrees);
@@ -214,87 +208,19 @@ internal sealed class FormationPlot
         }
     }
 
-    private void AddGrid(Brush stroke)
-    {
-        for (int index = 0; index < rings.Length; index++)
-        {
-            rings[index] = new Ellipse { Stroke = stroke, StrokeThickness = 1, Opacity = 0.25f };
-            canvas.Children.Add(rings[index]);
-        }
-
-        // Each diameter supplies two opposite spokes.
-        for (int index = 0; index < diameters.Length; index++)
-        {
-            diameters[index] = new Line { Stroke = stroke, StrokeThickness = 1, Opacity = 0.25f };
-            canvas.Children.Add(diameters[index]);
-        }
-    }
-
-    private static TextBlock CreateLabel() => new()
-    {
-        TextAlignment = TextAlignment.Center,
-        Width = LabelWidth,
-        Height = LabelHeight
-    };
-
     private void Resize()
     {
         float centreX = canvas.ActualWidth / 2;
         float centreY = canvas.ActualHeight / 2;
-        // Reserve label space on both axes before fitting a circle into the remaining area.
-        radius = Math.Min(centreX - LabelWidth, centreY - LabelHeight) - LabelGap;
-        if (radius <= 0)
+        radiusPixels = grid.Resize(centreX, centreY);
+        if (radiusPixels <= 0)
         {
             return;
         }
-
-        ResizeRings(centreX, centreY, radius);
-        ResizeSpokes(centreX, centreY, radius);
-        PositionLabels(centreX, centreY, radius + LabelGap);
 
         // The overlay uses the leader as its origin, just like PlotProjection.
         Canvas.SetLeft(overlay, centreX);
         Canvas.SetTop(overlay, centreY);
         PositionStations();
-    }
-
-    private void ResizeRings(float centreX, float centreY, float radius)
-    {
-        for (int index = 0; index < rings.Length; index++)
-        {
-            float ringRadius = radius * (index + 1) / rings.Length;
-            Ellipse ring = rings[index];
-            ring.Width = 2 * ringRadius;
-            ring.Height = 2 * ringRadius;
-            Canvas.SetLeft(ring, centreX - ringRadius);
-            Canvas.SetTop(ring, centreY - ringRadius);
-        }
-    }
-
-    private void ResizeSpokes(float centreX, float centreY, float radius)
-    {
-        for (int index = 0; index < diameters.Length; index++)
-        {
-            double radians = index * SpokeStepDegrees * Math.PI / 180;
-            float right = radius * (float)Math.Sin(radians);
-            float up = radius * (float)Math.Cos(radians);
-            Line diameter = diameters[index];
-            diameter.X1 = centreX + right;
-            diameter.Y1 = centreY - up;
-            diameter.X2 = centreX - right;
-            diameter.Y2 = centreY + up;
-        }
-    }
-
-    private void PositionLabels(float centreX, float centreY, float offset)
-    {
-        Canvas.SetLeft(north, centreX - LabelWidth / 2);
-        Canvas.SetTop(north, centreY - offset - LabelHeight);
-        Canvas.SetLeft(south, centreX - LabelWidth / 2);
-        Canvas.SetTop(south, centreY + offset);
-        Canvas.SetLeft(west, centreX - offset - LabelWidth);
-        Canvas.SetTop(west, centreY - LabelHeight / 2);
-        Canvas.SetLeft(east, centreX + offset);
-        Canvas.SetTop(east, centreY - LabelHeight / 2);
     }
 }

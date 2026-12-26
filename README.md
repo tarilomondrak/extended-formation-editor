@@ -115,8 +115,14 @@ test dependencies from NuGet:
 dotnet test tests -c Release
 ```
 
-To run those checks and build the plugin against the installed game's Mono assemblies
-and BepInEx 5:
+To format the C# sources and tests using the SDK and `.editorconfig`, run:
+
+```powershell
+dotnet format whitespace ExtendedFormationEditor.slnx --no-restore
+```
+
+The packaging script checks formatting without changing files, runs the tests and builds
+against the installed game's Mono assemblies and BepInEx 5:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1

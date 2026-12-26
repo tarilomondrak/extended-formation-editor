@@ -4,26 +4,26 @@ namespace ExtendedFormationEditor.Core;
 /// Pending input for a station. Keep the assigned X/Z vector in Unity units separate
 /// from the rounded text so changing one field preserves the other's full precision.
 /// </summary>
-internal sealed class StationDraft
+internal sealed class CoordinateDraft
 {
     private readonly float originalX;
     private readonly float originalZ;
     private string initialBearing;
     private readonly string initialRange;
 
-    private double? draggedBearingDegrees;
-    private double? draggedRangeNm;
+    private double? preciseBearingDegrees;
+    private double? preciseRangeNm;
     private string bearingText;
     private string rangeText;
 
-    // Editing one numeric field must not round away the other dragged coordinate.
+    // Editing one numeric field must not round away the other coordinate.
     internal string BearingText
     {
         get => bearingText;
         set
         {
             bearingText = value;
-            draggedBearingDegrees = null;
+            preciseBearingDegrees = null;
         }
     }
 
@@ -33,17 +33,17 @@ internal sealed class StationDraft
         set
         {
             rangeText = value;
-            draggedRangeNm = null;
+            preciseRangeNm = null;
         }
     }
 
-    private bool BearingChanged => draggedBearingDegrees.HasValue ||
+    private bool BearingChanged => preciseBearingDegrees.HasValue ||
         (BearingText != initialBearing && !MatchesDisplayedBearing());
-    private bool RangeChanged => draggedRangeNm.HasValue ||
+    private bool RangeChanged => preciseRangeNm.HasValue ||
         (RangeText != initialRange && !MatchesDisplayedRange());
     internal bool HasChanges => BearingChanged || RangeChanged;
 
-    internal StationDraft(float originalX, float originalZ, double frameOffsetDegrees)
+    internal CoordinateDraft(float originalX, float originalZ, double frameOffsetDegrees)
     {
         this.originalX = originalX;
         this.originalZ = originalZ;
@@ -53,8 +53,8 @@ internal sealed class StationDraft
         RangeText = initialRange;
     }
 
-    /// <summary>Accept both preview coordinates together, never a partial drag.</summary>
-    internal bool TrySetDragTarget(double bearingDegrees, double rangeNm)
+    /// <summary>Set both coordinates at full precision or leave the draft unchanged.</summary>
+    internal bool TrySetTarget(double bearingDegrees, double rangeNm)
     {
         if (double.IsNaN(rangeNm) || rangeNm <= 0 || rangeNm > Polar.MaximumRangeNm ||
             double.IsNaN(bearingDegrees) || double.IsInfinity(bearingDegrees))
@@ -64,8 +64,8 @@ internal sealed class StationDraft
 
         bearingText = Polar.FormatBearing(bearingDegrees);
         rangeText = Polar.FormatRange(rangeNm);
-        draggedBearingDegrees = Polar.Wrap(bearingDegrees);
-        draggedRangeNm = rangeNm;
+        preciseBearingDegrees = Polar.Wrap(bearingDegrees);
+        preciseRangeNm = rangeNm;
 
         return true;
     }
@@ -106,42 +106,65 @@ internal sealed class StationDraft
         BearingText = initialBearing;
     }
 
-    /// <summary>Resolves the draft using the frame offset at Apply, not at load.</summary>
+    /// <summary>Uses the frame offset at preview or Apply time, not at load.</summary>
     internal bool TryGetTarget(double frameOffsetDegrees, out (float x, float z) target)
     {
         target = (originalX, originalZ);
-        bool editBearing = BearingChanged;
-        bool editRange = RangeChanged;
-        double bearingDegrees = draggedBearingDegrees ?? 0;
-        double rangeNm = draggedRangeNm ?? 0;
 
-        // A short positive range may display as 0.0. Validate only the edited fields.
-        if (editBearing && !draggedBearingDegrees.HasValue &&
-            !Polar.TryParseBearing(BearingText, out bearingDegrees))
+        // A null coordinate keeps the original precision, even if its display rounded to zero.
+        if (!TryResolveBearing(out double? bearingDegrees) || !TryResolveRange(out double? rangeNm))
         {
             return false;
         }
 
-        if (editRange && !draggedRangeNm.HasValue && !Polar.TryParseRange(RangeText, out rangeNm))
+        if (bearingDegrees.HasValue && !rangeNm.HasValue && !CanKeepOriginalRange())
         {
             return false;
         }
 
-        if (editBearing && !editRange && !CanKeepOriginalRange())
+        target = Polar.CalculateEditedPosition(
+            originalX, originalZ, frameOffsetDegrees, bearingDegrees, rangeNm);
+
+        return true;
+    }
+
+    private bool TryResolveBearing(out double? bearingDegrees)
+    {
+        bearingDegrees = preciseBearingDegrees;
+        if (bearingDegrees.HasValue || !BearingChanged)
+        {
+            return true;
+        }
+
+        if (!Polar.TryParseBearing(BearingText, out double typedDegrees))
         {
             return false;
         }
 
-        target = Polar.CalculateEditedPosition(originalX, originalZ, frameOffsetDegrees,
-            editBearing ? bearingDegrees : null, editRange ? rangeNm : null);
+        bearingDegrees = typedDegrees;
+        return true;
+    }
 
+    private bool TryResolveRange(out double? rangeNm)
+    {
+        rangeNm = preciseRangeNm;
+        if (rangeNm.HasValue || !RangeChanged)
+        {
+            return true;
+        }
+
+        if (!Polar.TryParseRange(RangeText, out double typedRangeNm))
+        {
+            return false;
+        }
+
+        rangeNm = typedRangeNm;
         return true;
     }
 
     private bool CanKeepOriginalRange()
     {
         double rangeNm = Polar.RangeNm(originalX, originalZ);
-
         double storedLimitNm = Polar.MaximumRangeNm * (1 + Polar.StoredRangeRelativeError);
 
         return rangeNm > 0 && rangeNm <= storedLimitNm;

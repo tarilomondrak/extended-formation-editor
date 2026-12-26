@@ -14,7 +14,7 @@ internal sealed class StationPreviewTests
     [TestCase("30", "201")]
     public void InvalidInputKeepsLastPreviewButStillBlocksApply(string bearing, string range)
     {
-        var draft = new StationDraft(0, 55, 0);
+        var draft = new CoordinateDraft(0, 55, 0);
         var preview = new StationPreview(draft, GridNorth, GridNorth, 0);
         draft.BearingText = "-90";
         draft.RangeText = "2,75";
@@ -38,7 +38,7 @@ internal sealed class StationPreviewTests
     public void EquivalentNegativeBearingRestoresExactOriginalVector()
     {
         var (x, z) = Polar.Position(270.2, 2.76, 0);
-        var draft = new StationDraft(x, z, 0);
+        var draft = new CoordinateDraft(x, z, 0);
         var preview = new StationPreview(draft, RelativeToBow, RelativeToBow, 90);
         draft.BearingText = "45";
         preview.Refresh(90);
@@ -55,7 +55,7 @@ internal sealed class StationPreviewTests
         BearingReference stored, BearingReference selected)
     {
         var (x, z) = Polar.Position(42.4, 2, 0);
-        var draft = new StationDraft(x, z, 0);
+        var draft = new CoordinateDraft(x, z, 0);
         var preview = new StationPreview(draft, stored, selected, 0);
         draft.RangeText = "3.5";
         double offset = Polar.FrameOffsetDegrees(stored, selected, 90);
@@ -71,7 +71,7 @@ internal sealed class StationPreviewTests
     [Test]
     public void TypedBearingStaysInSelectedFrameDuringTurn()
     {
-        var draft = new StationDraft(0, 55, -90);
+        var draft = new CoordinateDraft(0, 55, -90);
         var preview = new StationPreview(draft, GridNorth, RelativeToBow, 90);
         draft.BearingText = "-45";
         draft.RangeText = "3";

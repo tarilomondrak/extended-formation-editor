@@ -15,7 +15,8 @@ csharp_new_line_before_open_brace = all
 csharp_prefer_braces = true:warning
 
 # Readability
-csharp_preserve_single_line_blocks = false
+# Keep simple auto-properties such as { get; set; } on one line.
+csharp_preserve_single_line_blocks = true
 csharp_preserve_single_line_statements = false
 
 # Newlines

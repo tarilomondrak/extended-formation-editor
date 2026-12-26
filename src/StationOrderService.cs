@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using ExtendedFormationEditor.Core;
-using ExtendedFormationEditor.UI;
 using SeaPower;
 using UnityEngine;
 
@@ -23,7 +22,7 @@ internal sealed class StationOrderService
         this.selectedReference = selectedReference;
     }
 
-    internal bool TryApply(UnitFormation menuFormation, IReadOnlyList<StationRow> rows,
+    internal bool TryApply(UnitFormation menuFormation, IReadOnlyList<EditableStation> stations,
         out int stationCount, out string error)
     {
         stationCount = 0;
@@ -34,15 +33,15 @@ internal sealed class StationOrderService
             return false;
         }
 
-        // A mode change affects every station, including vacant slots missing from the UI.
-        if (ModeChanged && rows.Count != menuFormation.Stations.Count)
+        // A mode change affects every station, including vacant slots absent from the session.
+        if (ModeChanged && stations.Count != menuFormation.Stations.Count)
         {
             error = "Vacant or changed stations block switching. Click Revert to reload.";
             return false;
         }
 
         var orders = new List<StationOrder>();
-        if (!TryPrepareOrders(rows, orders, out error))
+        if (!TryPrepareOrders(stations, orders, out error))
         {
             return false;
         }
@@ -53,30 +52,30 @@ internal sealed class StationOrderService
         return true;
     }
 
-    private bool TryPrepareOrders(IReadOnlyList<StationRow> rows, List<StationOrder> orders,
-        out string error)
+    private bool TryPrepareOrders(
+        IReadOnlyList<EditableStation> stations, List<StationOrder> orders, out string error)
     {
         // Sample heading once so all followers use the same frame during a turn.
         double offsetDegrees = Polar.FrameOffsetDegrees(
             snapshot.StoredReference, selectedReference, snapshot.HeadingDegrees);
 
-        foreach (StationRow row in rows)
+        foreach (EditableStation station in stations)
         {
-            if (row.Station == snapshot.Leader || (!ModeChanged && !row.HasChanges))
+            if (station.IsLeader || (!ModeChanged && !station.HasChanges))
             {
                 continue;
             }
 
-            if (!TryValidateEdit(row, offsetDegrees, out Vector3 target, out error))
+            if (!TryValidateEdit(station, offsetDegrees, out Vector3 target, out error))
             {
                 return false;
             }
 
             // Unity's comparison ignores tiny rounding differences. A mode change still
             // needs a new waypoint even when the station vector happens to be identical.
-            if (ModeChanged || target != row.OriginalPosition)
+            if (ModeChanged || target != station.OriginalPosition)
             {
-                orders.Add(new StationOrder(row.Station, target));
+                orders.Add(new StationOrder(station.Station, target));
             }
         }
 
@@ -84,17 +83,17 @@ internal sealed class StationOrderService
         return true;
     }
 
-    private bool TryValidateEdit(StationRow row, double offsetDegrees,
+    private bool TryValidateEdit(EditableStation station, double offsetDegrees,
         out Vector3 target, out string error)
     {
         target = default;
-        if (!row.IsEditable && row.HasChanges)
+        if (!station.IsEditable && station.HasChanges)
         {
             error = "An edited station is locked. Wait for it to unlock or Revert all edits.";
             return false;
         }
 
-        if (!row.CanStillEdit(snapshot))
+        if (!station.CanStillEdit(snapshot))
         {
             error = ModeChanged
                 ? "Locked or changed followers block switching. Click Revert and check orders."
@@ -102,14 +101,14 @@ internal sealed class StationOrderService
             return false;
         }
 
-        if (!row.Draft.TryGetTarget(offsetDegrees, out var position))
+        if (!station.Coordinates.TryGetTarget(offsetDegrees, out var position))
         {
-            error = $"{row.Ship.DisplayNameShort}: enter ±{Polar.MaximumBearingDegrees} degrees " +
-                $"and >0 to {Polar.MaximumRangeNm} NM.";
+            error = $"{station.Ship.DisplayNameShort}: enter ±{Polar.MaximumBearingDegrees} " +
+                $"degrees and >0 to {Polar.MaximumRangeNm} NM.";
             return false;
         }
 
-        target = new Vector3(position.x, row.OriginalPosition.y, position.z);
+        target = new Vector3(position.x, station.OriginalPosition.y, position.z);
         error = null;
 
         return true;

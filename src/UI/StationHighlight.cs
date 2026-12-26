@@ -13,10 +13,12 @@ internal sealed class StationHighlight
 
     internal Line BearingLine { get; } = new()
     {
+        IsHitTestVisible = false,
         Stroke = new SolidColorBrush(Cyan(255)),
         StrokeThickness = 1.5f
     };
-    internal Canvas Marker { get; } = new();
+
+    internal Canvas Marker { get; } = new() { IsHitTestVisible = false };
 
     internal StationHighlight()
     {

@@ -35,15 +35,16 @@ internal sealed class PlotProjection
     /// </summary>
     internal (double bearingDegrees, double rangeNm) DragTarget(
         double rightPixels, double downPixels, BearingReference reference, double headingDegrees,
-                StationSnapping snapping = null)
+        StationSnapping snapping = null)
     {
-        double offset = Polar.FrameOffsetDegrees(BearingReference.GridNorth, reference,
-            headingDegrees);
-        double bearing = Polar.BearingDegrees(rightPixels, -downPixels, offset);
+        double frameOffsetDegrees = Polar.FrameOffsetDegrees(
+            BearingReference.GridNorth, reference, headingDegrees);
+        double bearingDegrees = Polar.BearingDegrees(rightPixels, -downPixels, frameOffsetDegrees);
         double distancePixels = Math.Sqrt(rightPixels * rightPixels + downPixels * downPixels);
         double rangeNm = Math.Min(distancePixels / pixelsPerNm, maximumDragRangeNm);
 
-        return snapping?.Snap(bearing, rangeNm, maximumDragRangeNm) ?? (bearing, rangeNm);
+        return snapping?.Snap(bearingDegrees, rangeNm, maximumDragRangeNm)
+            ?? (bearingDegrees, rangeNm);
     }
 
     /// <summary>Screen offset along a grid bearing, also used to draw the heading arrow.</summary>

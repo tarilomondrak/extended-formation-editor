@@ -8,6 +8,10 @@ internal sealed class StationKeepingTests
     private static readonly double[] HeadingsDegrees = { 0, 359.9, 0.1, 90, 217.25 };
     private const double OriginalBearingDegrees = 37.5;
     private const double OriginalRangeNm = 2.123456;
+    private const double PreservedRangeToleranceNm = 1e-6;
+    private const double EditedRangeToleranceNm = 1e-5;
+    private const double BearingToleranceDegrees = 1e-5;
+
     private readonly (float x, float z) original =
         Polar.Position(OriginalBearingDegrees, OriginalRangeNm, frameOffsetDegrees: 0);
 
@@ -23,7 +27,7 @@ internal sealed class StationKeepingTests
 
         AssertGridBearingUnchanged(converted, stored, selected, headingDegrees);
         Assert.That(Polar.RangeNm(converted.x, converted.z),
-            Is.EqualTo(OriginalRangeNm).Within(1e-6));
+            Is.EqualTo(OriginalRangeNm).Within(PreservedRangeToleranceNm));
 
         if (stored == selected)
         {
@@ -42,7 +46,8 @@ internal sealed class StationKeepingTests
             original.x, original.z, offsetDegrees, null, rangeNm: 5);
 
         AssertGridBearingUnchanged(resized, stored, selected, headingDegrees);
-        Assert.That(Polar.RangeNm(resized.x, resized.z), Is.EqualTo(5).Within(1e-5));
+        Assert.That(Polar.RangeNm(resized.x, resized.z),
+            Is.EqualTo(5).Within(EditedRangeToleranceNm));
     }
 
     [Test]
@@ -55,8 +60,10 @@ internal sealed class StationKeepingTests
         var aimed = Polar.CalculateEditedPosition(
             original.x, original.z, offsetDegrees, bearingDegrees: 45, rangeNm: null);
 
-        Assert.That(Polar.BearingDegrees(aimed.x, aimed.z, 0), Is.EqualTo(45).Within(1e-5));
-        Assert.That(Polar.RangeNm(aimed.x, aimed.z), Is.EqualTo(OriginalRangeNm).Within(1e-6));
+        Assert.That(Polar.BearingDegrees(aimed.x, aimed.z, 0),
+            Is.EqualTo(45).Within(BearingToleranceDegrees));
+        Assert.That(Polar.RangeNm(aimed.x, aimed.z),
+            Is.EqualTo(OriginalRangeNm).Within(PreservedRangeToleranceNm));
     }
 
     private static void AssertGridBearingUnchanged(
@@ -69,6 +76,7 @@ internal sealed class StationKeepingTests
         double expectedDegrees = Polar.Wrap(OriginalBearingDegrees + originalZero);
         double actualDegrees = Polar.BearingDegrees(position.x, position.z, selectedZero);
 
-        Assert.That(actualDegrees, Is.EqualTo(expectedDegrees).Within(1e-5), "Grid bearing");
+        Assert.That(actualDegrees,
+            Is.EqualTo(expectedDegrees).Within(BearingToleranceDegrees), "Grid bearing");
     }
 }

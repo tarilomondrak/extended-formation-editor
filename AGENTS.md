@@ -9,9 +9,12 @@ Run from the repository root with the .NET 10 SDK. The plugin targets `netstanda
 the NUnit tests target `net10.0` and do not require a game installation.
 
 ```powershell
-dotnet format whitespace . --folder --include src tests --verify-no-changes
+dotnet format whitespace ExtendedFormationEditor.slnx --no-restore --verify-no-changes
 dotnet test tests -c Release
 ```
+
+Omit `--verify-no-changes` to apply formatting from `.editorconfig`. Target the solution
+rather than filtering by folder name: a filter that matches no files can pass silently.
 
 For integration changes, also run the packaging script on Windows with Sea Power and
 BepInEx 5 installed:

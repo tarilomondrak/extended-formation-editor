@@ -9,21 +9,28 @@ namespace ExtendedFormationEditor.UI;
 internal sealed class EditorWindow
 {
     private const float InitialWidth = 1000;
+    private const float InitialHeight = 460;
     private const float MinimumWidth = 760;
+    private const float MinimumHeight = 340;
+    private const float MinimumFormationPaneWidth = 380;
+    private const float RightMargin = 30;
+    private const float InitialTop = 90;
     private readonly MainGameView host;
     private readonly Window window;
 
-    internal StationPanel Stations { get; }
+    internal FormationPanel Panel { get; }
     internal FormationPlot Plot { get; }
     internal bool HostIsLoaded => host == MainGameView.Instance && host.IsLoaded;
 
     internal EditorWindow(
-            MainGameView host, StationPanel stations, FormationPlot plot, Action onClosed)
+        MainGameView host, FormationPanel panel, FormationPlot plot, Action onClosed)
     {
         this.host = host;
-        Stations = stations;
+        Panel = panel;
         Plot = plot;
-        float width = Math.Max(MinimumWidth, Math.Min(InitialWidth, host.ActualWidth - 30));
+
+        float availableWidth = host.ActualWidth - RightMargin;
+        float width = Math.Max(MinimumWidth, Math.Min(InitialWidth, availableWidth));
 
         // Follow SeaPower.AlarmClock's window-host convention: the command opens
         // a native window using the game view's template and its own data context.
@@ -31,12 +38,12 @@ internal sealed class EditorWindow
         {
             Header = Plugin.DisplayName,
             Width = width,
-            Height = 460,
+            Height = InitialHeight,
             CanResize = true,
             MinWidth = MinimumWidth,
-            MinHeight = 340,
-            X = Math.Max(0, host.ActualWidth - width - 30),
-            Y = 90,
+            MinHeight = MinimumHeight,
+            X = Math.Max(0, availableWidth - width),
+            Y = InitialTop,
             Closable = true,
             Template = (ControlTemplate)host.TryFindResource("WindowLayoutNoScroll")
         };
@@ -55,7 +62,7 @@ internal sealed class EditorWindow
         layout.ColumnDefinitions.Add(new ColumnDefinition
         {
             Width = new GridLength(54, GridUnitType.Star),
-            MinWidth = 380
+            MinWidth = MinimumFormationPaneWidth
         });
 
         var plotPane = new Border
@@ -65,8 +72,8 @@ internal sealed class EditorWindow
             Child = Plot.Root
         };
         layout.Children.Add(plotPane);
-        Grid.SetColumn(Stations.Root, 1);
-        layout.Children.Add(Stations.Root);
+        Grid.SetColumn(Panel.Root, 1);
+        layout.Children.Add(Panel.Root);
 
         return layout;
     }

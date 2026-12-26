@@ -9,7 +9,7 @@ namespace ExtendedFormationEditor.UI;
 /// <summary>Plot footer. Changing preferences never edits an existing station draft.</summary>
 internal sealed class SnappingControls
 {
-    private static readonly int[] BearingSteps = { 5, 10, 15, 30, 45, 90 };
+    private static readonly int[] BearingStepsDegrees = { 5, 10, 15, 30, 45, 90 };
     private static readonly double[] RangeStepsNm = { 0.5, 1, 2, 5, 10 };
     private readonly StationSnapping snapping;
     private readonly CheckBox enabled = new() { Content = "Snap" };
@@ -33,10 +33,10 @@ internal sealed class SnappingControls
 
     private void InitializeSelections()
     {
-        bearing.ItemsSource = BearingSteps.Select(step => step + "°").ToArray();
+        bearing.ItemsSource = BearingStepsDegrees.Select(step => step + "°").ToArray();
         range.ItemsSource = RangeStepsNm.Select(step =>
             step.ToString(CultureInfo.InvariantCulture) + " NM").ToArray();
-        bearing.SelectedIndex = Array.IndexOf(BearingSteps, snapping.BearingStepDegrees);
+        bearing.SelectedIndex = Array.IndexOf(BearingStepsDegrees, snapping.BearingStepDegrees);
         range.SelectedIndex = Array.IndexOf(RangeStepsNm, snapping.RangeStepNm);
         enabled.IsChecked = snapping.Enabled;
         SetEnabled(snapping.Enabled);
@@ -58,7 +58,7 @@ internal sealed class SnappingControls
     {
         if (bearing.SelectedIndex >= 0 && range.SelectedIndex >= 0)
         {
-            snapping.BearingStepDegrees = BearingSteps[bearing.SelectedIndex];
+            snapping.BearingStepDegrees = BearingStepsDegrees[bearing.SelectedIndex];
             snapping.RangeStepNm = RangeStepsNm[range.SelectedIndex];
         }
     }

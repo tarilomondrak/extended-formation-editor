@@ -82,11 +82,11 @@ internal static class Polar
             return (x, z);
         }
 
-        double targetBearing = bearingDegrees ?? BearingDegrees(x, z, frameOffsetDegrees);
+        double targetBearingDegrees = bearingDegrees ?? BearingDegrees(x, z, frameOffsetDegrees);
         double targetRangeNm = rangeNm ?? RangeNm(x, z);
 
         // The selected frame becomes the storage frame, so do not undo the rotation.
-        return Position(targetBearing, targetRangeNm, 0);
+        return Position(targetBearingDegrees, targetRangeNm, 0);
     }
 
     /// <summary>Displays whole compass degrees, wrapping rounded north to 000.</summary>

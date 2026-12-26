@@ -18,10 +18,10 @@ internal sealed class StationSnapping
             return (bearingDegrees, rangeNm);
         }
 
-        double bearing = RoundToStep(Polar.Wrap(bearingDegrees), BearingStepDegrees);
-        double range = SnapRange(rangeNm, maximumRangeNm);
+        double snappedBearingDegrees = RoundToStep(Polar.Wrap(bearingDegrees), BearingStepDegrees);
+        double snappedRangeNm = SnapRange(rangeNm, maximumRangeNm);
 
-        return (Polar.Wrap(bearing), range);
+        return (Polar.Wrap(snappedBearingDegrees), snappedRangeNm);
     }
 
     private double SnapRange(double rangeNm, double maximumRangeNm)

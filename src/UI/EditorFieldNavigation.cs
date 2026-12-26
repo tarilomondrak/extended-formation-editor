@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using Noesis;
+using SeaPower;
+using SeapowerUI;
+
+namespace ExtendedFormationEditor.UI;
+
+/// <summary>Manages editor focus, Tab order and Sea Power typing ownership.</summary>
+internal sealed class EditorFieldNavigation
+{
+    private readonly TextBox nameField;
+    private readonly StackPanel focusTarget;
+    private readonly List<TextBox> tabOrder = new();
+
+    internal TextBox FocusedField { get; private set; }
+    internal event Action FocusReleased;
+
+    internal EditorFieldNavigation(TextBox nameField, StackPanel focusTarget)
+    {
+        this.nameField = nameField;
+        this.focusTarget = focusTarget;
+
+        RegisterTextField(nameField);
+        nameField.PreviewKeyDown += (_, key) =>
+        {
+            if (key.Key == Key.Return)
+            {
+                key.Handled = true;
+                this.focusTarget.Focus();
+            }
+        };
+    }
+
+    internal void RegisterField(TextBox field)
+    {
+        tabOrder.Add(field);
+        RegisterTextField(field);
+    }
+
+    private void RegisterTextField(TextBox field)
+    {
+        field.PreviewMouseLeftButtonDown += (_, click) => HandleFirstClick(field, click);
+        field.GotKeyboardFocus += (_, _) =>
+        {
+            ClaimFocus(field);
+            field.SelectAll();
+        };
+        field.LostKeyboardFocus += (_, _) => ReleaseField(field);
+    }
+
+    private static void HandleFirstClick(TextBox field, MouseButtonEventArgs click)
+    {
+        if (field.IsKeyboardFocusWithin)
+        {
+            return;
+        }
+
+        // Suppress caret placement only on the click that triggers SelectAll.
+        field.Focus();
+        click.Handled = true;
+    }
+
+    /// <summary>MainGameView consumes Tab, so the editor forwards it from Unity input.</summary>
+    internal void MoveFieldFocus(bool backwards)
+    {
+        if (FocusedField == null || !FocusedField.IsKeyboardFocusWithin)
+        {
+            return;
+        }
+
+        if (FocusedField == nameField)
+        {
+            focusTarget.Focus();
+            return;
+        }
+
+        int currentIndex = tabOrder.IndexOf(FocusedField);
+        if (currentIndex >= 0)
+        {
+            FocusNextField(currentIndex, backwards);
+        }
+    }
+
+    private void FocusNextField(int currentIndex, bool backwards)
+    {
+        int step = backwards ? -1 : 1;
+        int nextIndex = currentIndex;
+        for (int remaining = tabOrder.Count; remaining > 0; remaining--)
+        {
+            // Add the count so Shift+Tab from the first field wraps to the last.
+            nextIndex = (nextIndex + step + tabOrder.Count) % tabOrder.Count;
+            TextBox destination = tabOrder[nextIndex];
+            if (!destination.IsEnabled)
+            {
+                continue;
+            }
+
+            destination.Focus();
+            destination.BringIntoView();
+            return;
+        }
+    }
+
+    private void ClaimFocus(TextBox field)
+    {
+        FocusedField = field;
+
+        // Sea Power checks these flags before interpreting keystrokes as game orders.
+        if (!Singleton<InputHandler>.InstanceExists())
+        {
+            return;
+        }
+
+        var input = Singleton<InputHandler>.Instance;
+        input.typingElement = field;
+        input.typingActive = true;
+    }
+
+    private void ReleaseField(TextBox field)
+    {
+        if (FocusedField == field)
+        {
+            ReleaseFocus();
+        }
+    }
+
+    internal void ReleaseFocus()
+    {
+        TextBox previousField = FocusedField;
+        FocusedField = null;
+        FocusReleased?.Invoke();
+
+        if (previousField == null || !Singleton<InputHandler>.InstanceExists())
+        {
+            return;
+        }
+
+        // Another game window may have claimed focus since our last event.
+        var input = Singleton<InputHandler>.Instance;
+        if (input.typingElement == previousField)
+        {
+            input.typingActive = false;
+            input.typingElement = null;
+        }
+    }
+
+    internal void ClearFields()
+    {
+        if (nameField.IsKeyboardFocusWithin)
+        {
+            focusTarget.Focus();
+        }
+
+        ReleaseFocus();
+        tabOrder.Clear();
+    }
+}

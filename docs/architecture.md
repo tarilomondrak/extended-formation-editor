@@ -16,12 +16,23 @@ flowchart TD
     FormationMenus -->|Right-clicked formation| FormationEditor
     FormationEditor --> FormationSnapshot
     FormationEditor --> EditorWindow
-    EditorWindow --> StationPanel
+    EditorWindow --> FormationPanel
+    FormationPanel --> FormationHeader
+    FormationPanel --> StationPanel
+    FormationPanel --> FormationFooter
+    FormationPanel --> EditorFieldNavigation
     EditorWindow --> FormationPlot
+    FormationPlot --> PlotGrid
     StationPanel --> StationRow
-    FormationPlot -->|Drop| StationRow
-    StationRow --> StationDraft
-    StationDraft --> StationPreview
+    FormationPlot --> StationDrag
+    StationDrag --> MarkerDrag
+    FormationPlot -->|Drop| EditableStation
+    FormationEditor --> EditableStation
+    StationRow --> EditableStation
+    StationOrderService --> EditableStation
+    EditableStation --> CoordinateDraft
+    EditableStation --> StationPreview
+    StationPreview --> CoordinateDraft
     StationPreview -->|Display only| FormationPlot
     FormationEditor -->|Apply| StationOrderService
     StationOrderService -->|Validated orders| UnitFormation
@@ -33,9 +44,18 @@ flowchart TD
 - [FormationEditor](../src/FormationEditor.cs) coordinates one window, its menu target,
   pending edits and the selected bearing reference. Snapping preferences belong to this
   longer-lived object, so closing the window does not reset them.
-- [UI](../src/UI/) builds the Noesis controls in code. `EditorWindow` hosts `FormationPlot`
-  and `StationPanel`. A `StationRow` connects an occupied game station to its numeric fields,
-  draft and preview. `FormationSummary` handles the name field and navigation readout.
+- [EditorWindow](../src/UI/EditorWindow.cs) hosts `FormationPlot` and `FormationPanel`.
+  [PlotGrid](../src/UI/PlotGrid.cs) draws the rings, spokes and range labels and calculates
+  the radius available to the plot. The plot positions the markers and handles interaction.
+- [FormationPanel](../src/UI/FormationPanel.cs) keeps formation-wide controls outside the
+  scrollable list. `FormationHeader` owns the name, bearing reference and navigation readout.
+  `FormationFooter` displays warnings and status and forwards Revert and Apply to the editor.
+  `StationPanel` owns the column headings, selection and rows, including the locked leader
+  first. Each `StationRow` displays one `EditableStation` and forwards field edits.
+- [EditableStation](../src/EditableStation.cs) captures the station, ship and original position
+  and owns its coordinate draft, preview and live lock state. `FormationEditor` keeps these
+  objects in leader-first order independently of the row controls. Locked stations remain in
+  the collection so pending edits cannot silently disappear from Apply.
 - [Core](../src/Core/) contains the geometry, snapping and draft logic. The plugin and the
   [test project](../tests/ExtendedFormationEditor.Tests.csproj) compile these sources directly.
   This keeps the runtime package to one DLL and allows tests without game assemblies.
@@ -72,30 +92,38 @@ vessel and stored bearing reference. The snapshot is not a copy of the simulatio
 `float.MaxValue` means no limit has been calculated yet; the header shows a dash.
 
 The editor polls live state every 200 ms using `Time.unscaledTime`. A leader or reference
-change invalidates the snapshot. For a current snapshot, each row checks the station's
+change invalidates the snapshot. For a current snapshot, each `EditableStation` checks
 membership, occupant and original `StationPosition`, as well as command eligibility. The leader,
 disabled stations, independent ships, rotation overrides and height-controlled formations are
 not editable. Locking a row cancels active interaction but preserves its pending edits.
 
-[StationPanel](../src/UI/StationPanel.cs) sets Sea Power's `InputHandler.typingActive` and
+[EditorFieldNavigation](../src/UI/EditorFieldNavigation.cs) sets `InputHandler.typingActive` and
 `typingElement` while editing text. It only clears those flags if the field still owns them.
 `MainGameView` consumes Tab before child controls receive it, so `FormationEditor` polls Unity
-keyboard input and delegates Tab and Shift+Tab navigation to the panel.
+keyboard input and forwards Tab and Shift+Tab to `EditorFieldNavigation`. It skips disabled
+fields and wraps within the coordinate list. `StationPanel` handles row highlighting separately.
 
 ## From input to preview
 
 The plot shows **assigned offsets from the leader**, not the ships' current world positions.
-Both editing paths converge on [StationDraft](../src/Core/StationDraft.cs):
+Both editing paths converge on [CoordinateDraft](../src/Core/CoordinateDraft.cs):
 
-- **Numeric input:** [StationRow](../src/UI/StationRow.cs) passes text changes to the draft.
+- **Numeric input:** [StationRow](../src/UI/StationRow.cs) forwards text to `EditableStation`.
   [StationPreview](../src/Core/StationPreview.cs) uses `TryGetTarget` to resolve the proposed
   position. Incomplete text leaves the last valid preview visible but still blocks Apply.
 - **Dragging:** [StationDrag](../src/UI/StationDrag.cs) captures the pointer on the plot canvas.
-  [PlotProjection](../src/Core/PlotProjection.cs) converts the unsnapped pointer destination to
-  the selected frame before optional snapping. While dragging, only the marker moves. A valid
-  drop updates the draft and both fields together. Losing capture discards the temporary move.
+  [MarkerDrag](../src/Core/MarkerDrag.cs) tracks displacement from the press, preserving the
+  grab offset. The marker follows the pointer after five pixels of movement. Preview and drop
+  both use [PlotProjection](../src/Core/PlotProjection.cs) to convert the destination into
+  the selected frame before optional snapping. A preview never changes the draft. On release,
+  `FormationPlot` resolves the final pointer position using the current scale, heading and
+  snapping settings, even if no redraw occurred. A valid drop updates `EditableStation`
+  directly. Losing capture discards the temporary move.
 
-Display rounding must not replace the original vector or the untouched coordinate of a drag.
+`EditableStation` refreshes its preview before notifying the numeric row and plot of edits.
+`CoordinateDraft.TrySetTarget` accepts both coordinates together at full precision. Invalid
+input leaves the draft unchanged. Editing one field later preserves the other coordinate's
+precision, even when the displayed text is rounded.
 Noesis can raise `TextChanged` synchronously when the editor fills in the fields, so `StationRow`
 guards those writes. Neither path writes the native `StationViewModel.X` or `.Z` properties:
 each setter can independently commit a live station change.
@@ -122,7 +150,7 @@ The selected reference can differ from the stored reference until Apply.
    blank or conflicting rename. A rename alone does not require any station orders.
 2. [StationOrderService.TryApply](../src/StationOrderService.cs) rechecks the menu target,
    command eligibility, leader and original storage frame. It samples heading once for the
-   batch, revalidates affected rows and resolves their drafts again. It never uses the cached
+   batch, revalidates affected stations and resolves their drafts again. It never uses the cached
    preview as an order. All orders must pass validation before the first is issued.
 3. For ordinary edits, only changed follower targets receive orders. For a reference change,
    unedited stations keep their grid positions at the sampled heading. Locked followers or
