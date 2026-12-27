@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-27
+
 - **Added:** Zoom with the mouse wheel or − and + buttons. Reset Zoom fits the formation without discarding edits.
 - **Added:** Select a station to see cyan guides and a live bearing and range readout.
 - **Changed:** In Relative to bow, bearing lines turn with the leader and port bearings appear as negative angles.

@@ -117,8 +117,9 @@ and BepInEx `5.4.23.2`. The legacy flat-map version has not been verified.
 | Version    | Status   | Focus                                                        |
 | ---------- | -------- | ------------------------------------------------------------ |
 | **v1.0.0** | Released | Initial Steam Workshop release for live surface formations.  |
-| **v1.1.0** | Planned  | Generate line abreast, column, wedge, and screen formations.  |
-| **v1.2.0** | Planned  | Integrate formation editing into the mission editor.          |
+| **v1.1.0** | Released | Plot zoom, snapping-aware grid and live station highlights.   |
+| **v1.2.0** | Planned  | Generate line abreast, column, wedge, and screen formations.  |
+| **v1.3.0** | Planned  | Integrate formation editing into the mission editor.          |
 
 ## Building from source
 
