@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Added:** Zoom with the mouse wheel or − and + buttons. Reset Zoom fits the formation without discarding edits.
+- **Added:** Select a station to see cyan guides and a live bearing and range readout.
+- **Changed:** In Relative to bow, bearing lines turn with the leader and port bearings appear as negative angles.
+- **Changed:** The grid follows snap settings, with dashed lines on dense grids and longer lines for the four main directions.
+- **Fixed:** Range snapping keeps at least two targets available by expanding the plot or reducing the step as you zoom in.
+
 ## 1.0.1 - 2026-12-25
 
 - **Changed:** Updated the internal plugin ID to match the GitHub repository.

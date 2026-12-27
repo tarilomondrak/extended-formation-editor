@@ -51,12 +51,65 @@ internal sealed class StationSnappingTests
         Assert.That(target.rangeNm, Is.EqualTo(expected));
     }
 
+    [TestCase(0.5)]
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(5)]
+    [TestCase(10)]
+    public void ExpandedPlotCanReachBothSnapTargets(double stepNm)
+    {
+        var snapping = new StationSnapping { Enabled = true, RangeStepNm = stepNm };
+        var scale = PlotScale.AtLeast(0.5).WithMinimumRadius(snapping.MinimumPlotRadiusNm);
+        var projection = new PlotProjection(scale, 200);
+        var inner = projection.DragTarget(90, 0, BearingReference.GridNorth, 0, snapping);
+        var outer = projection.DragTarget(200, 0, BearingReference.GridNorth, 0, snapping);
+
+        Assert.That(inner.rangeNm, Is.EqualTo(stepNm));
+        Assert.That(outer.rangeNm, Is.EqualTo(2 * stepNm));
+    }
+
     [Test]
     public void OversizedIncrementKeepsFreeRangeButStillSnapsBearing()
     {
         var snapping = new StationSnapping { Enabled = true, RangeStepNm = 10 };
 
         Assert.That(snapping.Snap(38, 2.123, 5), Is.EqualTo((30.0, 2.123)));
+    }
+
+    [TestCase(20, 10, 10, 5)]
+    [TestCase(10, 5, 5, 2)]
+    [TestCase(5, 2, 2, 1)]
+    [TestCase(2, 1, 1, 0.5)]
+    [TestCase(1, 0.5, 1, 0.5)]
+    [TestCase(20, 1, 10, 1)]
+    public void ZoomPreviewKeepsTwoTargetsWithoutChangingPreferences(
+        double radiusNm, double stepNm, double expectedRadiusNm, double expectedStepNm)
+    {
+        var snapping = new StationSnapping { Enabled = true, RangeStepNm = stepNm };
+        var next = snapping.PlanZoomIn(PlotScale.AtLeast(radiusNm), 0.25);
+
+        Assert.That(next.scale.RadiusNm, Is.EqualTo(expectedRadiusNm));
+        Assert.That(next.rangeStepNm, Is.EqualTo(expectedStepNm));
+        Assert.That(snapping.RangeStepNm, Is.EqualTo(stepNm));
+    }
+
+    [Test]
+    public void StationBlockingZoomAlsoPreventsStepReduction()
+    {
+        var snapping = new StationSnapping { Enabled = true, RangeStepNm = 5 };
+        var scale = PlotScale.AtLeast(10);
+
+        Assert.That(snapping.PlanZoomIn(scale, 5.01), Is.EqualTo((scale, 5.0)));
+    }
+
+    [Test]
+    public void DisabledSnappingAllowsSmallestPlotWithoutChangingStep()
+    {
+        var snapping = new StationSnapping { RangeStepNm = 10 };
+        var next = snapping.PlanZoomIn(PlotScale.AtLeast(1), 0.5);
+
+        Assert.That(next.scale.RadiusNm, Is.EqualTo(0.5));
+        Assert.That(next.rangeStepNm, Is.EqualTo(10));
     }
 
     [Test]
@@ -84,7 +137,7 @@ internal sealed class StationSnappingTests
     [Test]
     public void LargePlotStillEnforcesOrderLimit()
     {
-        var largePlot = new PlotProjection(PlotScale.Fit(new[] { 200.0 }), 200);
+        var largePlot = new PlotProjection(PlotScale.Fit(new[] { 201.0 }), 200);
         var snapping = new StationSnapping { Enabled = true, RangeStepNm = 10 };
         var target = largePlot.DragTarget(200, 0, BearingReference.GridNorth, 0, snapping);
 

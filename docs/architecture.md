@@ -103,6 +103,31 @@ not editable. Locking a row cancels active interaction but preserves its pending
 keyboard input and forwards Tab and Shift+Tab to `EditorFieldNavigation`. It skips disabled
 fields and wraps within the coordinate list. `StationPanel` handles row highlighting separately.
 
+`FormationPlot` handles Noesis `PreviewMouseWheel` on the plot canvas only, including at the
+zoom limits. It ignores zoom requests during mouse capture so drag offsets remain valid.
+Sea Power's `MouseControlState` normally disables camera interaction over Noesis UI. Handling
+an event does not suppress Unity's raw wheel input. Skip plot wheel zoom in optical view
+(`CameraManager.UpdateOpticalZoomInput` reads the wheel directly) and when the pointer is on
+a world display, which bypasses the UI guard. The buttons still work. The editor does not
+patch the camera or change global input flags for zooming.
+
+[PlotScale](../src/Core/PlotScale.cs) uses the same 0.5, 1, 2, 5, 10, 20… NM sequence for
+fitting and manual steps. Automatic fitting and expansion for off-plot edits keep stations
+within 80% of the radius, independent of the visible ring count. Apply and Revert refit the
+reloaded assignments. Manual zoom allows the farthest preview, including locked stations,
+on the boundary within float storage tolerance. Both paths reserve at least two enabled
+range steps without adding station clearance to that minimum. Preference changes expand
+the plot only when necessary and refresh both the grid and zoom controls. For manual zoom-in,
+`StationSnapping.PlanZoomIn` checks station visibility first and proposes a smaller range step
+only if necessary. The button and wheel share this calculation. Only an actual zoom updates
+the preference and dropdown; automatic fitting and zoom-out preserve the selection.
+
+[PlotGridLayout](../src/Core/PlotGridLayout.cs) chooses visible multiples of the snap steps
+without changing drag precision. The plot always draws its boundary, even for a partial final
+interval. `FormationPlot` passes the selected bearing reference, not the stored one. In
+bow-relative mode each heading update repositions the spokes even with snapping disabled.
+The labels stay fixed to grid north.
+
 ## From input to preview
 
 The plot shows **assigned offsets from the leader**, not the ships' current world positions.
@@ -119,6 +144,15 @@ Both editing paths converge on [CoordinateDraft](../src/Core/CoordinateDraft.cs)
   `FormationPlot` resolves the final pointer position using the current scale, heading and
   snapping settings, even if no redraw occurred. A valid drop updates `EditableStation`
   directly. Losing capture discards the temporary move.
+
+`StationHighlight` reuses the selected marker's projected position for the dashed guides.
+The two-line readout uses the selected-frame coordinates before conversion to floats, not
+screen pixels. `StationMarker` temporarily displays the drag target instead of the last valid
+`StationPreview` coordinates during capture. Overlapping grid labels return when the selection
+moves or clears. None of these display values are used to issue orders. Bow-relative port
+bearings use a negative sign in the readout and station list. The field accepts full-circle
+input and converts it on focus loss, retaining the precise target. Grid bearings and leader
+headings stay unsigned.
 
 `EditableStation` refreshes its preview before notifying the numeric row and plot of edits.
 `CoordinateDraft.TrySetTarget` accepts both coordinates together at full precision. Invalid

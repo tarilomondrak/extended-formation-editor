@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ExtendedFormationEditor.Core;
 using Noesis;
+using SeaPower;
 using SeapowerUI;
 
 namespace ExtendedFormationEditor.UI;
@@ -11,9 +12,11 @@ namespace ExtendedFormationEditor.UI;
 internal sealed class FormationPlot
 {
     private readonly PlotGrid grid;
+    private readonly ZoomControls zoom;
+    private readonly SnappingControls snappingControls;
     private readonly Canvas overlay = new();
     private readonly Dictionary<StationPreview, StationMarker> markers = new();
-    private readonly StationHighlight highlight = new();
+    private readonly StationHighlight highlight;
     private readonly StationDrag drag;
     private readonly Brush highlightBrush;
     private readonly Brush followerBrush;
@@ -22,7 +25,8 @@ internal sealed class FormationPlot
     private readonly StationSnapping snapping;
     private readonly Canvas canvas = new()
     {
-        Margin = new Thickness(EditorStyle.PanelInset),
+        // Leave the vertical inset inside the canvas for the two-line selection readout.
+        Margin = new Thickness(EditorStyle.PanelInset, 0, EditorStyle.PanelInset, 0),
         ClipToBounds = true,
         Focusable = true,
         Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0))
@@ -30,6 +34,7 @@ internal sealed class FormationPlot
 
     private StationMarker activeMarker;
     private PlotScale scale = PlotScale.Default;
+    private BearingReference reference;
     private float headingDegrees;
     private float radiusPixels;
 
@@ -39,9 +44,13 @@ internal sealed class FormationPlot
     internal FormationPlot(MainGameView host, StationSnapping snapping)
     {
         this.snapping = snapping;
-        AddPlotLayout(host.TryFindResource("Brush.Border.Normal") as Brush);
+        var separator = host.TryFindResource("Brush.Border.Normal") as Brush;
+        zoom = new ZoomControls(separator, ZoomOut, ResetZoom, ZoomIn);
         grid = new PlotGrid(canvas, host.TryFindResource("Brush.TextBox.Foreground") as Brush);
-        grid.SetScale(scale);
+        highlight = new StationHighlight(grid);
+        snappingControls = new SnappingControls(snapping, separator);
+        snappingControls.Changed += UpdateGridLayout;
+        AddPlotLayout();
 
         highlightBrush = host.TryFindResource("Brush.Foreground.Highlight") as Brush;
         followerBrush = host.TryFindResource("Brush.Button.BackgroundOver") as Brush;
@@ -55,20 +64,24 @@ internal sealed class FormationPlot
             canvas.Focus();
             click.Handled = true;
         };
-        canvas.SizeChanged += (_, _) => Resize();
+        canvas.PreviewMouseWheel += OnMouseWheel;
+        canvas.SizeChanged += (_, _) => RedrawGrid();
+        UpdateGridLayout();
     }
 
-    private void AddPlotLayout(Brush separator)
+    private void AddPlotLayout()
     {
-        var controls = new SnappingControls(snapping, separator);
+        Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Root.RowDefinitions.Add(new RowDefinition
         {
             Height = new GridLength(1, GridUnitType.Star)
         });
         Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Root.Children.Add(zoom.Root);
+        Grid.SetRow(canvas, 1);
         Root.Children.Add(canvas);
-        Grid.SetRow(controls.Root, 1);
-        Root.Children.Add(controls.Root);
+        Grid.SetRow(snappingControls.Root, 2);
+        Root.Children.Add(snappingControls.Root);
     }
 
     internal void ClearStations()
@@ -78,14 +91,17 @@ internal sealed class FormationPlot
         highlight.Hide();
         markers.Clear();
         overlay.Children.Clear();
-        SetScale(PlotScale.Default);
+        zoom.SetEnabled(false, false, false);
     }
 
-    internal void ShowAssignments(IEnumerable<EditableStation> stations, float headingDegrees)
+    internal void ShowAssignments(IEnumerable<EditableStation> stations,
+        BearingReference reference, float headingDegrees)
     {
+        this.reference = reference;
         this.headingDegrees = headingDegrees;
         overlay.Children.Add(arrow.Root);
-        // Draw the bearing line behind the ships and the selection dot above them.
+        // Put both guides behind ships, with the selection dot and readout above them.
+        overlay.Children.Add(highlight.RangeRing);
         overlay.Children.Add(highlight.BearingLine);
         foreach (EditableStation station in stations)
         {
@@ -93,8 +109,8 @@ internal sealed class FormationPlot
         }
 
         overlay.Children.Add(highlight.Marker);
-        SetScale(PlotScale.Fit(markers.Values.Select(marker => marker.RangeNm)));
-        PositionStations();
+        overlay.Children.Add(highlight.Readout);
+        ResetZoom();
     }
 
     private void AddMarker(EditableStation station)
@@ -145,7 +161,7 @@ internal sealed class FormationPlot
 
         if (radiusPixels > 0)
         {
-            highlight.ShowAt(activeMarker);
+            highlight.ShowAt(activeMarker, radiusPixels, canvas);
         }
     }
 
@@ -154,36 +170,92 @@ internal sealed class FormationPlot
         if (this.headingDegrees != headingDegrees)
         {
             this.headingDegrees = headingDegrees;
+            grid.FollowHeading(headingDegrees);
             PositionStations();
         }
     }
 
+    private double FarthestRangeNm => markers.Count == 0
+        ? 0 : markers.Values.Max(marker => marker.RangeNm);
+
     internal void ExpandAfterEdit()
     {
-        if (markers.Count == 0)
+        ChangeScale(scale.ExpandToInclude(FarthestRangeNm));
+    }
+
+    private void OnMouseWheel(object sender, MouseWheelEventArgs wheel)
+    {
+        // Consume even at the limits. A captured drag must keep its original projection.
+        wheel.Handled = true;
+        if (canvas.IsMouseCaptured || markers.Count == 0 || CameraUsesWheel())
         {
             return;
         }
 
-        double farthestNm = markers.Values.Max(marker => marker.RangeNm);
-        PlotScale expanded = scale.ExpandToInclude(farthestNm);
-        if (expanded.RadiusNm > scale.RadiusNm)
+        if (wheel.Delta > 0)
         {
-            SetScale(expanded);
-            PositionStations();
+            ZoomIn();
+        }
+        else if (wheel.Delta < 0)
+        {
+            ZoomOut();
         }
     }
 
-    private void SetScale(PlotScale scale)
+    private static bool CameraUsesWheel()
     {
-        this.scale = scale;
-        grid.SetScale(scale);
+        // Optical zoom reads Unity input directly. World displays bypass the UI mouse guard.
+        if (!Singleton<CameraManager>.InstanceExists())
+        {
+            return false;
+        }
+
+        var camera = Singleton<CameraManager>.Instance;
+
+        return camera.IsOpticalViewActive || camera.MouseOnWorldDisplay;
+    }
+
+    private void ZoomIn()
+    {
+        var next = snapping.PlanZoomIn(scale, FarthestRangeNm);
+        if (next.rangeStepNm != snapping.RangeStepNm)
+        {
+            snapping.RangeStepNm = next.rangeStepNm;
+            snappingControls.RefreshRangeStep();
+        }
+
+        ChangeScale(next.scale);
+    }
+
+    private void ZoomOut() => ChangeScale(scale.ZoomOut());
+
+    private void ResetZoom()
+    {
+        scale = PlotScale.Fit(markers.Values.Select(marker => marker.RangeNm));
+        UpdateGridLayout();
+    }
+
+    private void ChangeScale(PlotScale requested)
+    {
+        if (requested.RadiusNm != scale.RadiusNm)
+        {
+            scale = requested;
+            UpdateGridLayout();
+        }
+    }
+
+    private void UpdateZoomControls()
+    {
+        bool loaded = markers.Count > 0;
+        bool canZoomIn = snapping.PlanZoomIn(scale, FarthestRangeNm).scale != scale;
+        zoom.SetEnabled(loaded && scale.CanZoomOut, loaded, loaded && canZoomIn);
     }
 
     internal void OnDraftChanged()
     {
         // A keyboard edit made during capture takes precedence over the pending drop.
         drag.Cancel();
+        UpdateZoomControls();
         PositionStations();
     }
 
@@ -204,11 +276,20 @@ internal sealed class FormationPlot
         drag.Preview(projection, headingDegrees, snapping);
         if (activeMarker != null)
         {
-            highlight.ShowAt(activeMarker);
+            highlight.ShowAt(activeMarker, radiusPixels, canvas);
         }
     }
 
-    private void Resize()
+    private void UpdateGridLayout()
+    {
+        // Explicit step changes and automatic fitting respect the selected increment.
+        scale = scale.WithMinimumRadius(snapping.MinimumPlotRadiusNm);
+        UpdateZoomControls();
+        grid.SetLayout(scale, snapping, reference, headingDegrees);
+        RedrawGrid();
+    }
+
+    private void RedrawGrid()
     {
         float centreX = canvas.ActualWidth / 2;
         float centreY = canvas.ActualHeight / 2;

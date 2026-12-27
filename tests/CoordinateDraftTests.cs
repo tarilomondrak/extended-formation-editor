@@ -63,6 +63,63 @@ internal sealed class CoordinateDraftTests
     }
 
     [Test]
+    public void BowBearingFollowsHeadingWithoutCreatingAnOrder()
+    {
+        var draft = new CoordinateDraft(0, 55, -30, BearingReference.RelativeToBow);
+        Assert.That(draft.BearingText, Is.EqualTo("-030"));
+
+        draft.FollowHeading(30);
+        Assert.That(draft.BearingText, Is.EqualTo("030"));
+        Assert.That(draft.HasChanges, Is.False);
+    }
+
+    [Test]
+    public void BowBearingDragKeepsPrecisionAfterFocusLeaves()
+    {
+        var draft = new CoordinateDraft(0, 55, 0, BearingReference.RelativeToBow);
+        draft.TrySetTarget(270.25, 4.123);
+        draft.FinishBearingEdit();
+
+        Assert.That(draft.BearingText, Is.EqualTo("-090"));
+        Assert.That(draft.TryGetTarget(0, out var target), Is.True);
+        Assert.That(target, Is.EqualTo(Polar.Position(270.25, 4.123, 0)));
+    }
+
+    [TestCase("270", "-090")]
+    [TestCase("330.1", "-029.9")]
+    [TestCase("315,75", "-044.25")]
+    [TestCase("-270", "090")]
+    [TestCase("-180", "180")]
+    [TestCase("360", "000")]
+    [TestCase("-", "-")]
+    [TestCase("361", "361")]
+    public void LeavingBowInputOnlyChangesPresentation(string typed, string expected)
+    {
+        var draft = new CoordinateDraft(0, 55, 0, BearingReference.RelativeToBow);
+        draft.BearingText = typed;
+        bool valid = draft.TryGetTarget(0, out var before);
+        draft.FinishBearingEdit();
+
+        Assert.That(draft.BearingText, Is.EqualTo(expected));
+        Assert.That(draft.TryGetTarget(0, out var after), Is.EqualTo(valid));
+        Assert.That(after, Is.EqualTo(before));
+    }
+
+    [Test]
+    public void UnsignedEquivalentOfPortBearingDoesNotCreateAnOrder()
+    {
+        var (x, z) = Polar.Position(270.2, 2.76, 0);
+        var draft = new CoordinateDraft(x, z, 0, BearingReference.RelativeToBow);
+        draft.BearingText = "270";
+        draft.FinishBearingEdit();
+
+        Assert.That(draft.BearingText, Is.EqualTo("-090"));
+        Assert.That(draft.HasChanges, Is.False);
+        Assert.That(draft.TryGetTarget(0, out var target), Is.True);
+        Assert.That(target, Is.EqualTo((x, z)));
+    }
+
+    [Test]
     public void NegativeRightAnglePlacesStationToPortInBowRelativeFrame()
     {
         var draft = CreateDraft(0, 2);

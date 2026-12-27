@@ -77,9 +77,7 @@ internal sealed class StationDrag
         }
 
         var target = movement.Target(projection, headingDegrees, snapping);
-        // The target is already in the selected frame. PositionAt projects it to grid north.
-        var (x, z) = Polar.Position(target.bearingDegrees, target.rangeNm, frameOffsetDegrees: 0);
-        capturedMarker.PositionAt(projection, headingDegrees, x, z);
+        capturedMarker.PreviewDrag(projection, headingDegrees, target);
     }
 
     private void Release(object sender, MouseButtonEventArgs mouse)

@@ -122,7 +122,7 @@ internal sealed class StationDragTests
     [Test]
     public void LargePlotCannotExceedEditorLimit()
     {
-        var largePlot = new PlotProjection(PlotScale.Fit(new[] { 200.0 }), 200);
+        var largePlot = new PlotProjection(PlotScale.Fit(new[] { 201.0 }), 200);
         var target = largePlot.DragTarget(0, 150, GridNorth, 0);
 
         Assert.That(target.rangeNm, Is.EqualTo(200));

@@ -38,7 +38,8 @@ internal sealed class EditableStation
 
         BearingReference stored = StoredReference();
         double offsetDegrees = Polar.FrameOffsetDegrees(stored, selectedReference, headingDegrees);
-        Coordinates = new CoordinateDraft(OriginalPosition.x, OriginalPosition.z, offsetDegrees);
+        Coordinates = new CoordinateDraft(
+            OriginalPosition.x, OriginalPosition.z, offsetDegrees, selectedReference);
         Preview = new StationPreview(Coordinates, stored, selectedReference, headingDegrees);
     }
 

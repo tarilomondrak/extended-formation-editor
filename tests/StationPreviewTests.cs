@@ -26,12 +26,25 @@ internal sealed class StationPreviewTests
         preview.Refresh(0);
 
         Assert.That(preview.Position, Is.EqualTo(Polar.Position(270, 2.75, 0)));
+        Assert.That(preview.Coordinates, Is.EqualTo((270.0, 2.75)));
         Assert.That(draft.TryGetTarget(0, out _), Is.False);
 
         draft.BearingText = "45";
         draft.RangeText = "3";
         preview.Refresh(0);
         Assert.That(preview.Position, Is.EqualTo(Polar.Position(45, 3, 0)));
+    }
+
+    [Test]
+    public void ReadoutUsesPreciseTargetAtRoundingBoundaries()
+    {
+        var draft = new CoordinateDraft(0, 55, 0);
+        var preview = new StationPreview(draft, GridNorth, GridNorth, 0);
+        draft.TrySetTarget(359.5, 2.75);
+        preview.Refresh(0);
+
+        Assert.That(Polar.FormatBearing(preview.Coordinates.bearingDegrees), Is.EqualTo("000"));
+        Assert.That(Polar.FormatRange(preview.Coordinates.rangeNm), Is.EqualTo("2.8"));
     }
 
     [Test]
@@ -65,6 +78,8 @@ internal sealed class StationPreviewTests
         Assert.That(draft.TryGetTarget(offset, out var target), Is.True);
         Assert.That(preview.Reference, Is.EqualTo(selected));
         Assert.That(preview.Position, Is.EqualTo(target));
+        Assert.That(preview.Coordinates.bearingDegrees,
+            Is.EqualTo(Polar.Wrap(42.4 + offset)).Within(0.00001));
         Assert.That(preview.RangeNm, Is.EqualTo(3.5).Within(1e-6));
     }
 

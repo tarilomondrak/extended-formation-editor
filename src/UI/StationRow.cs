@@ -30,6 +30,7 @@ internal sealed class StationRow
         if (!station.IsLeader)
         {
             bearingField.TextChanged += (_, _) => UpdateDraft();
+            bearingField.LostKeyboardFocus += (_, _) => FinishBearingEdit();
             rangeField.TextChanged += (_, _) => UpdateDraft();
             station.CoordinatesChanged += RefreshCoordinateFields;
             DisplayEditability();
@@ -54,6 +55,11 @@ internal sealed class StationRow
         bearingField.BringIntoView();
     }
 
+    private void FinishBearingEdit()
+    {
+        Coordinates.FinishBearingEdit();
+        RefreshCoordinateFields();
+    }
 
     private void UpdateDraft()
     {

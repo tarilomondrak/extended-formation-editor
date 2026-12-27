@@ -8,6 +8,7 @@ internal sealed class CoordinateDraft
 {
     private readonly float originalX;
     private readonly float originalZ;
+    private readonly BearingReference reference;
     private string initialBearing;
     private readonly string initialRange;
 
@@ -43,8 +44,10 @@ internal sealed class CoordinateDraft
         (RangeText != initialRange && !MatchesDisplayedRange());
     internal bool HasChanges => BearingChanged || RangeChanged;
 
-    internal CoordinateDraft(float originalX, float originalZ, double frameOffsetDegrees)
+    internal CoordinateDraft(float originalX, float originalZ, double frameOffsetDegrees,
+        BearingReference reference = BearingReference.GridNorth)
     {
+        this.reference = reference;
         this.originalX = originalX;
         this.originalZ = originalZ;
         initialBearing = DisplayBearing(frameOffsetDegrees);
@@ -62,7 +65,7 @@ internal sealed class CoordinateDraft
             return false;
         }
 
-        bearingText = Polar.FormatBearing(bearingDegrees);
+        bearingText = Polar.FormatBearing(bearingDegrees, reference);
         rangeText = Polar.FormatRange(rangeNm);
         preciseBearingDegrees = Polar.Wrap(bearingDegrees);
         preciseRangeNm = rangeNm;
@@ -91,7 +94,30 @@ internal sealed class CoordinateDraft
     {
         double degrees = Polar.BearingDegrees(originalX, originalZ, frameOffsetDegrees);
 
-        return Polar.FormatBearing(degrees);
+        return Polar.FormatBearing(degrees, reference);
+    }
+
+    internal void FinishBearingEdit()
+    {
+        if (reference != BearingReference.RelativeToBow || preciseBearingDegrees.HasValue ||
+            !Polar.TryParseBearing(BearingText, out double degrees))
+        {
+            return;
+        }
+
+        string formatted = Polar.FormatBowInput(BearingText);
+        if (formatted == BearingText)
+        {
+            return;
+        }
+
+        // Reformatting must neither create an order nor alter a pending target.
+        if (BearingChanged)
+        {
+            preciseBearingDegrees = degrees;
+        }
+
+        bearingText = formatted;
     }
 
     internal void FollowHeading(double frameOffsetDegrees)
@@ -109,7 +135,15 @@ internal sealed class CoordinateDraft
     /// <summary>Uses the frame offset at preview or Apply time, not at load.</summary>
     internal bool TryGetTarget(double frameOffsetDegrees, out (float x, float z) target)
     {
+        return TryGetTarget(frameOffsetDegrees, out target, out _);
+    }
+
+    /// <summary>Keep the readout in the selected frame before rounding to Unity floats.</summary>
+    internal bool TryGetTarget(double frameOffsetDegrees, out (float x, float z) target,
+        out (double bearingDegrees, double rangeNm) coordinates)
+    {
         target = (originalX, originalZ);
+        coordinates = default;
 
         // A null coordinate keeps the original precision, even if its display rounded to zero.
         if (!TryResolveBearing(out double? bearingDegrees) || !TryResolveRange(out double? rangeNm))
@@ -123,7 +157,7 @@ internal sealed class CoordinateDraft
         }
 
         target = Polar.CalculateEditedPosition(
-            originalX, originalZ, frameOffsetDegrees, bearingDegrees, rangeNm);
+            originalX, originalZ, frameOffsetDegrees, bearingDegrees, rangeNm, out coordinates);
 
         return true;
     }

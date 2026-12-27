@@ -212,7 +212,7 @@ internal sealed class FormationEditor
             station.CoordinatesChanged += window.Plot.OnDraftChanged;
         }
 
-        window.Plot.ShowAssignments(stations, headingDegrees);
+        window.Plot.ShowAssignments(stations, selectedReference, headingDegrees);
     }
 
     private void ShowEditingInstructions()

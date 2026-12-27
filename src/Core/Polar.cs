@@ -73,28 +73,56 @@ internal static class Polar
     /// <summary>
     /// Returns coordinates in the selected station-keeping frame. Untouched bearings
     /// keep their grid direction at Apply; typed bearings already use the new frame.
+    /// Also supplies the resolved bearing and range before float conversion for display.
     /// </summary>
     public static (float x, float z) CalculateEditedPosition(
-        float x, float z, double frameOffsetDegrees, double? bearingDegrees, double? rangeNm)
+        float x, float z, double frameOffsetDegrees, double? bearingDegrees, double? rangeNm,
+        out (double bearingDegrees, double rangeNm) coordinates)
     {
+        coordinates = (bearingDegrees ?? BearingDegrees(x, z, frameOffsetDegrees),
+            rangeNm ?? RangeNm(x, z));
+
         if (frameOffsetDegrees == 0 && !bearingDegrees.HasValue && !rangeNm.HasValue)
         {
             return (x, z);
         }
 
-        double targetBearingDegrees = bearingDegrees ?? BearingDegrees(x, z, frameOffsetDegrees);
-        double targetRangeNm = rangeNm ?? RangeNm(x, z);
-
         // The selected frame becomes the storage frame, so do not undo the rotation.
-        return Position(targetBearingDegrees, targetRangeNm, 0);
+        return Position(coordinates.bearingDegrees, coordinates.rangeNm, 0);
     }
 
-    /// <summary>Displays whole compass degrees, wrapping rounded north to 000.</summary>
-    public static string FormatBearing(double degrees)
+    /// <summary>Round before assigning the port sign so north and astern stay unambiguous.</summary>
+    public static string FormatBearing(double degrees,
+        BearingReference reference = BearingReference.GridNorth)
     {
-        double rounded = Math.Round(degrees, MidpointRounding.AwayFromZero);
+        double rounded = Wrap(Math.Round(degrees, MidpointRounding.AwayFromZero));
+        if (reference == BearingReference.RelativeToBow && rounded > 180)
+        {
+            rounded -= MaximumBearingDegrees;
+        }
 
-        return Wrap(rounded).ToString("000", CultureInfo.InvariantCulture);
+        return rounded.ToString("000", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Convert a typed full-circle bearing without rounding away decimal places.</summary>
+    internal static string FormatBowInput(string text)
+    {
+        // Decimal subtraction avoids displaying binary artifacts such as 330.1 - 360.
+        const NumberStyles styles = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign;
+        if (!decimal.TryParse(text.Trim().Replace(',', '.'), styles, CultureInfo.InvariantCulture,
+            out decimal degrees) || Math.Abs(degrees) > 360)
+        {
+            return text;
+        }
+
+        if (degrees > -180 && degrees <= 180)
+        {
+            return text;
+        }
+
+        decimal signedDegrees = degrees > 180 ? degrees - 360 : degrees + 360;
+
+        return signedDegrees.ToString("000.############################", CultureInfo.InvariantCulture);
     }
 
     /// <summary>Displays nautical miles to the nearest tenth, including trailing zeros.</summary>

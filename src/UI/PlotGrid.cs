@@ -7,13 +7,19 @@ namespace ExtendedFormationEditor.UI;
 /// <summary>North-up range rings, bearing spokes and outer range labels.</summary>
 internal sealed class PlotGrid
 {
-    private const int SpokeStepDegrees = 30;
     private const float LabelWidth = 62;
     private const float LabelHeight = 20;
     private const float LabelGap = 3;
+    private const float PrincipalSpokeExtensionPixels = 6;
+    private const string DashPattern = "4 4";
 
-    private readonly Ellipse[] rings = new Ellipse[PlotScale.RingCount];
-    private readonly Line[] diameters = new Line[180 / SpokeStepDegrees];
+    private readonly Ellipse[] rings = new Ellipse[PlotGridLayout.MaximumRings];
+    private readonly Line[] diameters = new Line[PlotGridLayout.MaximumDiameters];
+    private PlotGridLayout layout;
+    private float headingDegrees;
+    private float centreX;
+    private float centreY;
+    private float radiusPixels;
     private readonly TextBlock north = CreateLabel();
     private readonly TextBlock east = CreateLabel();
     private readonly TextBlock south = CreateLabel();
@@ -48,8 +54,14 @@ internal sealed class PlotGrid
         Height = LabelHeight
     };
 
-    internal void SetScale(PlotScale scale)
+    internal void SetLayout(PlotScale scale, StationSnapping snapping,
+        BearingReference reference, float headingDegrees)
     {
+        layout = new PlotGridLayout(scale, snapping, reference);
+        this.headingDegrees = headingDegrees;
+        StyleGuides(rings, layout.RingCount, layout.IsRingDashed);
+        StyleGuides(diameters, layout.DiameterCount, layout.IsSpokeDashed);
+
         string range = Polar.FormatRange(scale.RadiusNm) + " NM";
         north.Text = range;
         east.Text = range;
@@ -57,28 +69,45 @@ internal sealed class PlotGrid
         west.Text = range;
     }
 
+    private static void StyleGuides(Shape[] shapes, int count, Func<int, bool> isDashed)
+    {
+        for (int index = 0; index < shapes.Length; index++)
+        {
+            Shape shape = shapes[index];
+            shape.Visibility = index < count ? Visibility.Visible : Visibility.Collapsed;
+            if (index < count)
+            {
+                shape.StrokeDashArray = isDashed(index) ? DashPattern : string.Empty;
+            }
+        }
+    }
+
     /// <summary>Returns a nonpositive radius if the grid cannot fit.</summary>
     internal float Resize(float centreX, float centreY)
     {
         // Reserve label space on both axes before fitting a circle into the remaining area.
-        float radiusPixels = Math.Min(centreX - LabelWidth, centreY - LabelHeight) - LabelGap;
+        this.centreX = centreX;
+        this.centreY = centreY;
+        float labelOffset = Math.Min(centreX - LabelWidth,
+            centreY - LabelHeight - EditorStyle.PanelInset);
+        radiusPixels = labelOffset - LabelGap - PrincipalSpokeExtensionPixels;
         if (radiusPixels <= 0)
         {
             return radiusPixels;
         }
 
-        ResizeRings(centreX, centreY, radiusPixels);
-        ResizeSpokes(centreX, centreY, radiusPixels);
-        PositionLabels(centreX, centreY, radiusPixels + LabelGap);
+        ResizeRings();
+        PositionSpokes();
+        PositionLabels(labelOffset);
 
         return radiusPixels;
     }
 
-    private void ResizeRings(float centreX, float centreY, float radiusPixels)
+    private void ResizeRings()
     {
-        for (int index = 0; index < rings.Length; index++)
+        for (int index = 0; index < layout.RingCount; index++)
         {
-            float ringRadiusPixels = radiusPixels * (index + 1) / rings.Length;
+            float ringRadiusPixels = radiusPixels * (float)layout.RingRadiusFraction(index);
             Ellipse ring = rings[index];
             ring.Width = 2 * ringRadiusPixels;
             ring.Height = 2 * ringRadiusPixels;
@@ -87,12 +116,27 @@ internal sealed class PlotGrid
         }
     }
 
-    private void ResizeSpokes(float centreX, float centreY, float radiusPixels)
+    internal void FollowHeading(float headingDegrees)
     {
-        for (int index = 0; index < diameters.Length; index++)
+        this.headingDegrees = headingDegrees;
+        if (radiusPixels > 0 && layout.Reference == BearingReference.RelativeToBow)
         {
+            PositionSpokes();
+        }
+    }
+
+    private void PositionSpokes()
+    {
+        for (int index = 0; index < layout.DiameterCount; index++)
+        {
+            float lengthPixels = radiusPixels;
+            if (layout.IsPrincipalSpoke(index))
+            {
+                lengthPixels += PrincipalSpokeExtensionPixels;
+            }
+
             var (rightPixels, downPixels) = PlotProjection.BearingOffset(
-                index * SpokeStepDegrees, radiusPixels);
+                layout.SpokeBearingDegrees(index, headingDegrees), lengthPixels);
 
             Line diameter = diameters[index];
             diameter.X1 = centreX + (float)rightPixels;
@@ -102,7 +146,24 @@ internal sealed class PlotGrid
         }
     }
 
-    private void PositionLabels(float centreX, float centreY, float offset)
+    internal void UpdateLabelVisibility(HighlightLayout? readout)
+    {
+        UpdateLabelVisibility(north, readout);
+        UpdateLabelVisibility(east, readout);
+        UpdateLabelVisibility(south, readout);
+        UpdateLabelVisibility(west, readout);
+    }
+
+    private void UpdateLabelVisibility(TextBlock label, HighlightLayout? readout)
+    {
+        // The labels belong to the canvas; the selection uses the leader as its origin.
+        bool overlap = readout.HasValue && readout.Value.Overlaps(
+            Canvas.GetLeft(label) - centreX, Canvas.GetTop(label) - centreY,
+            LabelWidth, LabelHeight);
+        label.Visibility = overlap ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void PositionLabels(float offset)
     {
         Canvas.SetLeft(north, centreX - LabelWidth / 2);
         Canvas.SetTop(north, centreY - offset - LabelHeight);

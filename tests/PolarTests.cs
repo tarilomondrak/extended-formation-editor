@@ -13,6 +13,28 @@ internal sealed class PolarTests
         Assert.That(Polar.FormatBearing(degrees), Is.EqualTo(expected));
     }
 
+    [TestCase(0, "000")]
+    [TestCase(30, "030")]
+    [TestCase(179.5, "180")]
+    [TestCase(180, "180")]
+    [TestCase(180.5, "-179")]
+    [TestCase(270, "-090")]
+    [TestCase(330, "-030")]
+    [TestCase(359, "-001")]
+    [TestCase(359.5, "000")]
+    [TestCase(-45, "-045")]
+    public void BowBearingsShowPortAsNegative(double degrees, string expected)
+    {
+        Assert.That(Polar.FormatBearing(degrees, BearingReference.RelativeToBow), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void CompassBearingsStayUnsigned()
+    {
+        Assert.That(Polar.FormatBearing(270), Is.EqualTo("270"));
+        Assert.That(Polar.FormatBearing(330, BearingReference.GridNorth), Is.EqualTo("330"));
+    }
+
     [TestCase(2.0, "2.0")]
     [TestCase(2.74, "2.7")]
     [TestCase(2.75, "2.8")]

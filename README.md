@@ -51,20 +51,36 @@ right-clicked, regardless of map selection. There is no separate menu entry.
 
 The plot shows **assigned stations**, not current ship positions. The arrow shows the leader's
 heading. Red dots are editable, grey dots are locked, and cyan marks the selected station.
-The outer labels show the plot radius in nautical miles (NM), divided into five equal rings.
+The outer labels show the plot radius in nautical miles (NM). The plot stays north-up.
+In **Relative to bow**, the bearing lines turn with the leader even when snapping is off.
+In **True / grid north**, they stay fixed to north. The four principal directions extend
+past the outer circle. With 10 rings or 15° spokes, alternating dashed lines make the grid
+easier to count.
 
+- **Zoom:** Use **−** and **+** above the plot, or scroll up to zoom in and down to zoom out.
+  **Reset Zoom** fits all stations without discarding pending edits. Automatic fitting leaves
+  the outer fifth of the plot clear. You can manually zoom closer until a station reaches
+  the outer ring. Zoom out first to drag a station beyond the current radius.
+  In optical view, use the buttons; the camera retains the wheel.
 - **Select:** Click a dot to focus its bearing field, or click a numeric field to highlight its
-  station. Use **Tab** and **Shift+Tab** to move between editable coordinates. Click empty plot
-  space to clear the selection.
+  station. A dashed cyan spoke and ring cross at its preview position. The two-line label
+  shows the bearing in the selected reference and the range in NM, even with snapping off.
+  Use **Tab** and **Shift+Tab** to move between editable coordinates. Click empty plot space
+  to clear the selection.
 - **Drag:** Release a marker to update both fields. Movement stops at the outer ring or 200 NM,
   whichever is closer. Dropping on the exact centre cancels the move.
 - **Snap:** Choose 5°, 10°, 15°, 30°, 45° or 90° and 0.5, 1, 2, 5 or 10 NM. Snapping follows
-  the selected bearing reference and affects only dragging. If the range step exceeds the plot
-  radius, only the bearing snaps. Settings last until game exit and start at 30° and 1 NM,
-  with snapping off.
+  the selected bearing reference and affects only dragging. The grid shows up to 10 rings and
+  24 spokes. Fine steps still snap between visible guides. A dashed outer circle marks a
+  partial interval, such as a 5 NM plot with 2 NM snapping. The plot expands if needed to fit
+  at least two range steps. Zooming in automatically selects a smaller step when needed,
+  down to 0.5 NM on a 1 NM plot. Zooming out keeps that step. Disable snapping to reach
+  the 0.5 NM plot. Settings last until game exit and start at 30° and 1 NM, with snapping off.
 - **Type:** Enter a bearing from −360° to 360° and a positive range up to 200 NM. Negative
   bearings count counterclockwise: `-30` is `330°`, or 30° to port in bow-relative mode and
-  30° west of north in grid mode. Reformatting a displayed value preserves its underlying precision.
+  30° west of north in grid mode. The station list and plot show port bearings as negative
+  angles in bow-relative mode. For example, entering `270` displays `-090` after you leave
+  the field. Grid bearings and leader headings still use compass degrees.
 
 Valid edits move markers immediately. Incomplete or invalid input leaves the last valid preview
 visible. If a marker moves off the plot, leave the field to expand the scale.

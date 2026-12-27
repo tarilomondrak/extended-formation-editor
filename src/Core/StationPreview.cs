@@ -11,6 +11,7 @@ internal sealed class StationPreview
 
     internal BearingReference Reference { get; }
     internal (float x, float z) Position { get; private set; }
+    internal (double bearingDegrees, double rangeNm) Coordinates { get; private set; }
     internal double RangeNm => Polar.RangeNm(Position.x, Position.z);
 
     internal StationPreview(CoordinateDraft draft, BearingReference storedReference,
@@ -26,9 +27,10 @@ internal sealed class StationPreview
     {
         // Recompute the frame conversion during a turn, just as Apply would at this heading.
         double offsetDegrees = Polar.FrameOffsetDegrees(storedReference, Reference, headingDegrees);
-        if (draft.TryGetTarget(offsetDegrees, out var target))
+        if (draft.TryGetTarget(offsetDegrees, out var target, out var coordinates))
         {
             Position = target;
+            Coordinates = coordinates;
         }
     }
 }

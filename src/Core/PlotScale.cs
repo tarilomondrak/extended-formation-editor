@@ -1,23 +1,25 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ExtendedFormationEditor.Core;
 
-/// <summary>Range covered by a circular formation plot with equally spaced rings.</summary>
+/// <summary>Geographical extent of the circular formation plot.</summary>
 internal sealed class PlotScale
 {
-    internal const int RingCount = 5;
+    // Reserve the outer fifth for labels regardless of how many rings the grid shows.
+    private const double StationFitFraction = 0.8;
     internal static PlotScale Default { get; } = new(5);
 
     internal double RadiusNm { get; }
-    internal double RingIntervalNm => RadiusNm / RingCount;
+    internal bool CanZoomOut => RadiusNm < Polar.MaximumRangeNm;
 
     private PlotScale(double radiusNm)
     {
         RadiusNm = radiusNm;
     }
 
-    /// <summary>Fits assigned ranges inside the fourth ring, leaving room for labels.</summary>
+    /// <summary>Leave the outer fifth of the plot free when fitting assignments.</summary>
     internal static PlotScale Fit(IEnumerable<double> rangesNm)
     {
         double farthestNm = 0;
@@ -27,19 +29,43 @@ internal sealed class PlotScale
             farthestNm = Math.Max(farthestNm, rangeNm);
         }
 
-        return farthestNm == 0 ? Default : FitFarthestStation(farthestNm);
+        return farthestNm == 0 ? Default : AtLeast(farthestNm / StationFitFraction);
     }
 
-    /// <summary>Expand only for off-plot edits. Reloading assignments fits from scratch.</summary>
     internal PlotScale ExpandToInclude(double farthestNm)
     {
         ValidateRange(farthestNm);
-        if (farthestNm <= RadiusNm * (1 + Polar.StoredRangeRelativeError))
+
+        return Fits(farthestNm, RadiusNm) ? this : AtLeast(farthestNm / StationFitFraction);
+    }
+
+    /// <summary>Snap targets can use the full radius, including the boundary.</summary>
+    internal PlotScale WithMinimumRadius(double minimumRadiusNm)
+    {
+        return RadiusNm >= minimumRadiusNm ? this : AtLeast(minimumRadiusNm);
+    }
+
+    internal PlotScale ZoomIn(double farthestNm)
+    {
+        ValidateRange(farthestNm);
+        double previousNm = RadiiNm().TakeWhile(radius => radius < RadiusNm).LastOrDefault();
+
+        if (previousNm == 0 || !Fits(farthestNm, previousNm))
         {
             return this;
         }
 
-        return FitFarthestStation(farthestNm);
+        return new PlotScale(previousNm);
+    }
+
+    internal PlotScale ZoomOut()
+    {
+        if (!CanZoomOut)
+        {
+            return this;
+        }
+
+        return new PlotScale(RadiiNm().First(radius => radius > RadiusNm));
     }
 
     private static void ValidateRange(double rangeNm)
@@ -50,24 +76,30 @@ internal sealed class PlotScale
         }
     }
 
-    private static PlotScale FitFarthestStation(double farthestNm)
+    private static bool Fits(double rangeNm, double radiusNm)
     {
         // A reconstructed range can land just beyond its intended ring after float storage.
-        double fourthRingNm = farthestNm / (1 + Polar.StoredRangeRelativeError);
-        double requiredRadiusNm = fourthRingNm * (RingCount / (RingCount - 1.0));
+        return rangeNm <= radiusNm * (1 + Polar.StoredRangeRelativeError);
+    }
 
-        // Use the sequence 0.5, 1, 2, 5, 10, 20, 50 ... even beyond the 200 NM input limit.
-        double decadeNm = 1;
-        while (requiredRadiusNm > 2 * decadeNm)
+    /// <summary>Round up to a supported radius without adding station clearance.</summary>
+    internal static PlotScale AtLeast(double minimumRadiusNm)
+    {
+        ValidateRange(minimumRadiusNm);
+
+        return new PlotScale(RadiiNm().First(radius => Fits(minimumRadiusNm, radius)));
+    }
+
+    /// <summary>Unbounded 0.5, 1, 2, 5… NM sequence shared by zoom levels and grid spacing.</summary>
+    // Existing game assignments may extend beyond the editor's 200 NM input limit.
+    internal static IEnumerable<double> RadiiNm()
+    {
+        yield return 0.5;
+        for (double decadeNm = 1; ; decadeNm *= 10)
         {
-            decadeNm *= 10;
+            yield return decadeNm;
+            yield return 2 * decadeNm;
+            yield return 5 * decadeNm;
         }
-
-        if (requiredRadiusNm <= 0.5 * decadeNm)
-        {
-            return new PlotScale(0.5 * decadeNm);
-        }
-
-        return new PlotScale(requiredRadiusNm <= decadeNm ? decadeNm : 2 * decadeNm);
     }
 }

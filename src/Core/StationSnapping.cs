@@ -5,9 +5,36 @@ namespace ExtendedFormationEditor.Core;
 /// <summary>Session preferences for snapping drag targets in the selected bearing frame.</summary>
 internal sealed class StationSnapping
 {
+    private const int MinimumRangeSteps = 2;
+    internal static readonly double[] RangeStepsNm = { 0.5, 1, 2, 5, 10 };
     internal bool Enabled { get; set; }
     internal int BearingStepDegrees { get; set; } = 30;
     internal double RangeStepNm { get; set; } = 1;
+
+    /// <summary>Keep two distinct non-zero drag targets available while snapping.</summary>
+    internal double MinimumPlotRadiusNm => Enabled ? MinimumRangeSteps * RangeStepNm : 0;
+
+    /// <summary>Preview a manual zoom without changing the selected snap step.</summary>
+    internal (PlotScale scale, double rangeStepNm) PlanZoomIn(PlotScale current, double farthestNm)
+    {
+        PlotScale closer = current.ZoomIn(farthestNm);
+        if (closer == current || closer.RadiusNm >= MinimumPlotRadiusNm)
+        {
+            return (closer, RangeStepNm);
+        }
+
+        // Keep the coarsest supported step that leaves two non-zero snap targets.
+        for (int index = RangeStepsNm.Length - 1; index >= 0; index--)
+        {
+            double stepNm = RangeStepsNm[index];
+            if (MinimumRangeSteps * stepNm <= closer.RadiusNm)
+            {
+                return (closer, stepNm);
+            }
+        }
+
+        return (current, RangeStepNm);
+    }
 
     internal (double bearingDegrees, double rangeNm) Snap(
         double bearingDegrees, double rangeNm, double maximumRangeNm)
@@ -26,7 +53,7 @@ internal sealed class StationSnapping
 
     private double SnapRange(double rangeNm, double maximumRangeNm)
     {
-        // The plot may be smaller than one increment. Keep free range movement in that case.
+        // Guard callers supplying a tighter drag limit than the editor's minimum zoom.
         if (RangeStepNm > maximumRangeNm)
         {
             return rangeNm;

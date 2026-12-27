@@ -23,7 +23,7 @@ internal sealed class StationKeepingTests
     {
         double offsetDegrees = Polar.FrameOffsetDegrees(stored, selected, headingDegrees);
         var converted = Polar.CalculateEditedPosition(
-            original.x, original.z, offsetDegrees, null, null);
+            original.x, original.z, offsetDegrees, null, null, out _);
 
         AssertGridBearingUnchanged(converted, stored, selected, headingDegrees);
         Assert.That(Polar.RangeNm(converted.x, converted.z),
@@ -43,7 +43,7 @@ internal sealed class StationKeepingTests
     {
         double offsetDegrees = Polar.FrameOffsetDegrees(stored, selected, headingDegrees);
         var resized = Polar.CalculateEditedPosition(
-            original.x, original.z, offsetDegrees, null, rangeNm: 5);
+            original.x, original.z, offsetDegrees, null, rangeNm: 5, out _);
 
         AssertGridBearingUnchanged(resized, stored, selected, headingDegrees);
         Assert.That(Polar.RangeNm(resized.x, resized.z),
@@ -58,7 +58,7 @@ internal sealed class StationKeepingTests
     {
         double offsetDegrees = Polar.FrameOffsetDegrees(stored, selected, headingDegrees);
         var aimed = Polar.CalculateEditedPosition(
-            original.x, original.z, offsetDegrees, bearingDegrees: 45, rangeNm: null);
+            original.x, original.z, offsetDegrees, bearingDegrees: 45, rangeNm: null, out _);
 
         Assert.That(Polar.BearingDegrees(aimed.x, aimed.z, 0),
             Is.EqualTo(45).Within(BearingToleranceDegrees));

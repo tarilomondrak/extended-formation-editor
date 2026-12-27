@@ -17,6 +17,8 @@ internal sealed class StationMarker
 
     internal Canvas Root { get; } = new();
     internal double RangeNm => isLeader ? 0 : preview.RangeNm;
+    internal BearingReference Reference => preview.Reference;
+    internal (double bearingDegrees, double rangeNm) DisplayedTarget { get; private set; }
 
     internal StationMarker(string name, Brush highlightBrush, bool isLeader,
         StationPreview preview)
@@ -63,11 +65,21 @@ internal sealed class StationMarker
             return;
         }
 
-        var (x, z) = preview.Position;
+        DisplayedTarget = preview.Coordinates;
+        PositionAt(projection, headingDegrees, preview.Position.x, preview.Position.z);
+    }
+
+    internal void PreviewDrag(PlotProjection projection, float headingDegrees,
+        (double bearingDegrees, double rangeNm) target)
+    {
+        DisplayedTarget = target;
+
+        // The drag target is already expressed in the selected bearing frame.
+        var (x, z) = Polar.Position(target.bearingDegrees, target.rangeNm, 0);
         PositionAt(projection, headingDegrees, x, z);
     }
 
-    internal void PositionAt(PlotProjection projection, float headingDegrees, float x, float z)
+    private void PositionAt(PlotProjection projection, float headingDegrees, float x, float z)
     {
         var (right, down) = projection.StationOffset(x, z, preview.Reference, headingDegrees);
         Canvas.SetLeft(Root, (float)right);

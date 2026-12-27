@@ -10,13 +10,13 @@ namespace ExtendedFormationEditor.UI;
 internal sealed class SnappingControls
 {
     private static readonly int[] BearingStepsDegrees = { 5, 10, 15, 30, 45, 90 };
-    private static readonly double[] RangeStepsNm = { 0.5, 1, 2, 5, 10 };
     private readonly StationSnapping snapping;
     private readonly CheckBox enabled = new() { Content = "Snap" };
     private readonly ComboBox bearing = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ComboBox range = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
 
     internal Border Root { get; }
+    internal event Action Changed;
 
     internal SnappingControls(StationSnapping snapping, Brush separator)
     {
@@ -34,10 +34,10 @@ internal sealed class SnappingControls
     private void InitializeSelections()
     {
         bearing.ItemsSource = BearingStepsDegrees.Select(step => step + "°").ToArray();
-        range.ItemsSource = RangeStepsNm.Select(step =>
+        range.ItemsSource = StationSnapping.RangeStepsNm.Select(step =>
             step.ToString(CultureInfo.InvariantCulture) + " NM").ToArray();
         bearing.SelectedIndex = Array.IndexOf(BearingStepsDegrees, snapping.BearingStepDegrees);
-        range.SelectedIndex = Array.IndexOf(RangeStepsNm, snapping.RangeStepNm);
+        RefreshRangeStep();
         enabled.IsChecked = snapping.Enabled;
         SetEnabled(snapping.Enabled);
 
@@ -52,15 +52,32 @@ internal sealed class SnappingControls
         snapping.Enabled = value;
         bearing.IsEnabled = value;
         range.IsEnabled = value;
+        Changed?.Invoke();
+    }
+
+    internal void RefreshRangeStep()
+    {
+        range.SelectedIndex = Array.IndexOf(StationSnapping.RangeStepsNm, snapping.RangeStepNm);
     }
 
     private void UpdateSteps()
     {
-        if (bearing.SelectedIndex >= 0 && range.SelectedIndex >= 0)
+        if (bearing.SelectedIndex < 0 || range.SelectedIndex < 0)
         {
-            snapping.BearingStepDegrees = BearingStepsDegrees[bearing.SelectedIndex];
-            snapping.RangeStepNm = RangeStepsNm[range.SelectedIndex];
+            return;
         }
+
+        int bearingDegrees = BearingStepsDegrees[bearing.SelectedIndex];
+        double rangeNm = StationSnapping.RangeStepsNm[range.SelectedIndex];
+        // RefreshRangeStep can raise SelectionChanged synchronously during zoom.
+        if (bearingDegrees == snapping.BearingStepDegrees && rangeNm == snapping.RangeStepNm)
+        {
+            return;
+        }
+
+        snapping.BearingStepDegrees = bearingDegrees;
+        snapping.RangeStepNm = rangeNm;
+        Changed?.Invoke();
     }
 
     private Grid Layout()
