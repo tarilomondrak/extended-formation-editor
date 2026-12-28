@@ -1,4 +1,5 @@
 using System;
+using System.Collections.ObjectModel;
 
 namespace ExtendedFormationEditor.Core;
 
@@ -6,7 +7,13 @@ namespace ExtendedFormationEditor.Core;
 internal sealed class StationSnapping
 {
     private const int MinimumRangeSteps = 2;
-    internal static readonly double[] RangeStepsNm = { 0.5, 1, 2, 5, 10 };
+
+    internal static readonly ReadOnlyCollection<int> BearingStepsDegrees =
+        Array.AsReadOnly(new[] { 5, 10, 15, 30, 45, 90 });
+
+    // Zoom searches from the largest step down, so keep these in ascending order.
+    internal static readonly ReadOnlyCollection<double> RangeStepsNm =
+        Array.AsReadOnly(new[] { 0.5, 1, 2, 5, 10 });
     internal bool Enabled { get; set; }
     internal int BearingStepDegrees { get; set; } = 30;
     internal double RangeStepNm { get; set; } = 1;
@@ -24,7 +31,7 @@ internal sealed class StationSnapping
         }
 
         // Keep the coarsest supported step that leaves two non-zero snap targets.
-        for (int index = RangeStepsNm.Length - 1; index >= 0; index--)
+        for (int index = RangeStepsNm.Count - 1; index >= 0; index--)
         {
             double stepNm = RangeStepsNm[index];
             if (MinimumRangeSteps * stepNm <= closer.RadiusNm)

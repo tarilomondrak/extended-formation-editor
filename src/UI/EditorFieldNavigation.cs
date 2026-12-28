@@ -19,7 +19,7 @@ internal sealed class EditorFieldNavigation
     private List<TextBox> TabOrder => showingParameters ? parameterFields : stationFields;
 
     internal TextBox FocusedField { get; private set; }
-    internal event Action FocusReleased;
+    internal event Action StationFieldFocusReleased;
 
     internal EditorFieldNavigation(TextBox nameField, StackPanel focusTarget)
     {
@@ -157,9 +157,22 @@ internal sealed class EditorFieldNavigation
     {
         TextBox previousField = FocusedField;
         FocusedField = null;
-        FocusReleased?.Invoke();
+        if (previousField == null)
+        {
+            return;
+        }
 
-        if (previousField == null || !Singleton<InputHandler>.InstanceExists())
+        // Release game input before a selection callback can trigger a failing redraw.
+        ReleaseTypingOwnership(previousField);
+        if (stationFields.Contains(previousField))
+        {
+            StationFieldFocusReleased?.Invoke();
+        }
+    }
+
+    private static void ReleaseTypingOwnership(TextBox previousField)
+    {
+        if (!Singleton<InputHandler>.InstanceExists())
         {
             return;
         }

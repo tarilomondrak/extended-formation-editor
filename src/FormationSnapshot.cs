@@ -50,7 +50,7 @@ internal sealed class FormationSnapshot
     {
         bool rotatesWithLeader = StoredReference == BearingReference.RelativeToBow;
 
-        return flagship != null &&
+        return flagship != null && !flagship.IsDestroyed &&
             !Formation._isDisbanded &&
             Formation.LeaderStation == Leader &&
             Leader.UnitObject == flagship &&

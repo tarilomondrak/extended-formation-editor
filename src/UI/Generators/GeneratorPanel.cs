@@ -10,6 +10,13 @@ internal sealed class GeneratorPanel
     private readonly FormationSelector selector = new(
         new LineAheadPanel(), new LineAbreastPanel(), new EchelonPanel(),
         new VicPanel(), new CirclePanel(), new ArcPanel());
+    private readonly TextBlock unavailableNotice = new()
+    {
+        Text = "No editable followers available.",
+        Margin = new Thickness(EditorStyle.CellMargin),
+        TextWrapping = TextWrapping.Wrap,
+        Visibility = Visibility.Collapsed
+    };
     private readonly Border parameterHost = new();
     private readonly EditorFieldNavigation navigation;
     private readonly FormationFooter footer;
@@ -30,6 +37,7 @@ internal sealed class GeneratorPanel
         this.onCommandError = onCommandError;
         var content = new StackPanel();
         content.Children.Add(selector.Root);
+        content.Children.Add(unavailableNotice);
         content.Children.Add(parameterHost);
         Root = EditorStyle.ScrollableContent(host, content);
         selector.Selected += SelectPattern;
@@ -40,7 +48,21 @@ internal sealed class GeneratorPanel
         ClearPattern();
         selector.ClearSelection();
         session = currentSession;
-        selector.Root.IsEnabled = session != null;
+        RefreshAvailability();
+    }
+
+    internal void RefreshAvailability()
+    {
+        bool available = session?.HasEditableFollowers == true;
+        if (!available && parameterHost.IsKeyboardFocusWithin)
+        {
+            navigation.EndEditing();
+        }
+
+        selector.Root.IsEnabled = available;
+        parameterHost.IsEnabled = available;
+        unavailableNotice.Visibility = session != null && !available
+            ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ClearPattern()
@@ -94,6 +116,19 @@ internal sealed class GeneratorPanel
         fields.EditFinished += FinishEdit;
     }
 
+    private void ReportGenerationFailure(string error)
+    {
+        // The last follower can lock between polls. Keep any earlier parameter error.
+        if (!session.HasEditableFollowers)
+        {
+            RefreshAvailability();
+            return;
+        }
+
+        ValidationError = $"Generate: {error}";
+        footer.SetStatus(ValidationError);
+    }
+
     private void Regenerate()
     {
         if (session == null || activePattern == null)
@@ -105,8 +140,7 @@ internal sealed class GeneratorPanel
         {
             if (!session.TryGenerateLayout(activePattern.Generate, out string error))
             {
-                ValidationError = $"Generate: {error}";
-                footer.SetStatus(ValidationError);
+                ReportGenerationFailure(error);
                 return;
             }
 

@@ -57,7 +57,7 @@ internal static class FormationMenus
     {
         try
         {
-            if (menu == null || !FormationSnapshot.CanOpen(formation))
+            if (openEditor == null || menu == null || !FormationSnapshot.CanOpen(formation))
             {
                 return;
             }

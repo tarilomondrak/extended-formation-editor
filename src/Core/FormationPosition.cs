@@ -6,8 +6,9 @@ internal readonly struct FormationPosition
     internal double BearingDegrees { get; }
     internal double RangeNm { get; }
 
-    internal bool IsValid => !double.IsNaN(BearingDegrees) && !double.IsInfinity(BearingDegrees) &&
-        RangeNm > 0 && RangeNm <= Polar.MaximumRangeNm;
+    internal bool HasFiniteBearing =>
+        !double.IsNaN(BearingDegrees) && !double.IsInfinity(BearingDegrees);
+    internal bool IsValid => HasFiniteBearing && RangeNm > 0 && RangeNm <= Polar.MaximumRangeNm;
 
     internal FormationPosition(double bearingDegrees, double rangeNm)
     {

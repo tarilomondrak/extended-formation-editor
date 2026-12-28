@@ -1,6 +1,7 @@
 using ExtendedFormationEditor.Core;
 using ExtendedFormationEditor.Core.Generators;
 using NUnit.Framework;
+using static ExtendedFormationEditor.Tests.GeneratedLayoutAssertions;
 
 namespace ExtendedFormationEditor.Tests;
 
@@ -26,13 +27,14 @@ internal sealed class GeneratedLayoutTests
         Assert.That(layout.Positions[1].RangeNm, Is.EqualTo(200));
     }
 
-    [TestCase(double.NaN, 1)]
-    [TestCase(double.PositiveInfinity, 1)]
-    [TestCase(90, double.NaN)]
-    [TestCase(90, double.NegativeInfinity)]
-    [TestCase(90, 0)]
-    [TestCase(90, 200.000001)]
-    public void InvalidFollowerRejectsEntireProposal(double bearingDegrees, double rangeNm)
+    [TestCase(double.NaN, 1, "Bearing")]
+    [TestCase(double.PositiveInfinity, 1, "Bearing")]
+    [TestCase(90, double.NaN, "Range")]
+    [TestCase(90, double.NegativeInfinity, "Range")]
+    [TestCase(90, 0, "Range")]
+    [TestCase(90, 200.000001, "Range")]
+    public void InvalidFollowerRejectsEntireProposal(
+        double bearingDegrees, double rangeNm, string invalidCoordinate)
     {
         GeneratedLayout layout = GeneratedLayout.Create(new[]
         {
@@ -40,9 +42,9 @@ internal sealed class GeneratedLayoutTests
             new FormationPosition(bearingDegrees, rangeNm)
         });
 
-        Assert.That(layout.IsValid, Is.False);
+        AssertRejected(layout);
         Assert.That(layout.ErrorMessage, Does.Contain("follower 2"));
-        Assert.That(layout.Positions, Is.Empty);
+        Assert.That(layout.ErrorMessage, Does.Contain(invalidCoordinate));
     }
 
     [Test]
@@ -62,8 +64,7 @@ internal sealed class GeneratedLayoutTests
     {
         GeneratedLayout layout = GeneratedLayout.Create(System.Array.Empty<FormationPosition>());
 
-        Assert.That(layout.IsValid, Is.False);
-        Assert.That(layout.ErrorMessage, Is.Not.Empty);
+        AssertRejected(layout);
     }
 
     [Test]
@@ -71,8 +72,7 @@ internal sealed class GeneratedLayoutTests
     {
         GeneratedLayout layout = GeneratedLayout.Failure("Enter a positive radius.");
 
-        Assert.That(layout.IsValid, Is.False);
+        AssertRejected(layout);
         Assert.That(layout.ErrorMessage, Is.EqualTo("Enter a positive radius."));
-        Assert.That(layout.Positions, Is.Empty);
     }
 }

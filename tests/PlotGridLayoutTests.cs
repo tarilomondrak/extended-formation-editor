@@ -5,7 +5,6 @@ namespace ExtendedFormationEditor.Tests;
 
 internal sealed class PlotGridLayoutTests
 {
-    private static readonly double[] RangeStepsNm = { 0.5, 1, 2, 5, 10 };
 
     // Expected intervals for each range step, including the five-ring fallback.
     [TestCase(0.5, 0.5, 0.1, 0.1, 0.1, 0.1)]
@@ -22,9 +21,11 @@ internal sealed class PlotGridLayoutTests
     {
         var scale = PlotScale.AtLeast(radiusNm);
         var snapping = new StationSnapping { Enabled = true };
-        for (int index = 0; index < RangeStepsNm.Length; index++)
+        Assert.That(intervalsNm, Has.Length.EqualTo(StationSnapping.RangeStepsNm.Count));
+
+        for (int index = 0; index < intervalsNm.Length; index++)
         {
-            snapping.RangeStepNm = RangeStepsNm[index];
+            snapping.RangeStepNm = StationSnapping.RangeStepsNm[index];
             var grid = new PlotGridLayout(scale, snapping, BearingReference.GridNorth);
 
             Assert.That(grid.RingIntervalNm, Is.EqualTo(intervalsNm[index]));
@@ -66,12 +67,7 @@ internal sealed class PlotGridLayoutTests
         Assert.That(grid.IsRingDashed(count - 1), Is.False);
     }
 
-    [TestCase(5)]
-    [TestCase(10)]
-    [TestCase(15)]
-    [TestCase(30)]
-    [TestCase(45)]
-    [TestCase(90)]
+    [TestCaseSource(typeof(StationSnapping), nameof(StationSnapping.BearingStepsDegrees))]
     public void OnlyIntermediateFifteenDegreeSpokesAreDashed(int stepDegrees)
     {
         var snapping = new StationSnapping { Enabled = true, BearingStepDegrees = stepDegrees };

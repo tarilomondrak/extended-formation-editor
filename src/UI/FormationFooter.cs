@@ -7,6 +7,7 @@ namespace ExtendedFormationEditor.UI;
 internal sealed class FormationFooter
 {
     private readonly Action<Exception> onCommandError;
+    private readonly Button applyButton;
     private readonly TextBlock waypointWarning = new()
     {
         TextWrapping = TextWrapping.Wrap,
@@ -25,7 +26,8 @@ internal sealed class FormationFooter
         this.onCommandError = onCommandError;
         Root.Children.Add(waypointWarning);
         Root.Children.Add(status);
-        Root.Children.Add(FooterButtons(revert, apply));
+        applyButton = CreateButton("Apply", apply);
+        Root.Children.Add(FooterButtons(revert));
     }
 
     internal void SetWaypointWarning(bool modeChanged)
@@ -40,7 +42,9 @@ internal sealed class FormationFooter
         status.Text = message;
     }
 
-    private StackPanel FooterButtons(Action revert, Action apply)
+    internal void SetApplyEnabled(bool enabled) => applyButton.IsEnabled = enabled;
+
+    private StackPanel FooterButtons(Action revert)
     {
         var buttons = new StackPanel
         {
@@ -48,7 +52,7 @@ internal sealed class FormationFooter
             HorizontalAlignment = HorizontalAlignment.Right
         };
         buttons.Children.Add(CreateButton("Revert", revert));
-        buttons.Children.Add(CreateButton("Apply", apply));
+        buttons.Children.Add(applyButton);
 
         return buttons;
     }

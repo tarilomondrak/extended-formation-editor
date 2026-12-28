@@ -1,6 +1,7 @@
 using System.Linq;
 using ExtendedFormationEditor.Core.Generators;
 using NUnit.Framework;
+using static ExtendedFormationEditor.Tests.GeneratedLayoutAssertions;
 
 namespace ExtendedFormationEditor.Tests;
 
@@ -134,12 +135,5 @@ internal sealed class LinearFormationTests
             (position.BearingDegrees, position.RangeNm));
 
         Assert.That(coordinates, Is.EqualTo(expected));
-    }
-
-    private static void AssertRejected(GeneratedLayout layout)
-    {
-        Assert.That(layout.IsValid, Is.False);
-        Assert.That(layout.Positions, Is.Empty);
-        Assert.That(layout.ErrorMessage, Is.Not.Empty);
     }
 }

@@ -3,6 +3,7 @@ using System.Linq;
 using ExtendedFormationEditor.Core;
 using ExtendedFormationEditor.Core.Generators;
 using NUnit.Framework;
+using static ExtendedFormationEditor.Tests.GeneratedLayoutAssertions;
 
 namespace ExtendedFormationEditor.Tests;
 
@@ -19,20 +20,19 @@ internal sealed class CircleGeneratorTests
         Assert.That(layout.Positions.Select(position => position.RangeNm), Is.All.EqualTo(2));
     }
 
-    [TestCase(RotationDirection.Clockwise, 350, 50)]
-    [TestCase(RotationDirection.Counterclockwise, 10, 310)]
-    [TestCase(RotationDirection.Clockwise, -30, 30)]
-    [TestCase(RotationDirection.Counterclockwise, 360, 300)]
-    [TestCase(RotationDirection.Clockwise, -360, 60)]
+    [TestCase(RotationDirection.Clockwise, 350, 350, 50, 110, 170, 230, 290)]
+    [TestCase(RotationDirection.Counterclockwise, 10, 10, 310, 250, 190, 130, 70)]
+    [TestCase(RotationDirection.Clockwise, -30, 330, 30, 90, 150, 210, 270)]
+    [TestCase(RotationDirection.Counterclockwise, 360, 0, 300, 240, 180, 120, 60)]
+    [TestCase(RotationDirection.Clockwise, -360, 0, 60, 120, 180, 240, 300)]
     public void SixEligibleFollowersCrossNorthInListOrder(RotationDirection direction,
-        double startDegrees, double secondDegrees)
+        double startDegrees, params double[] expectedBearings)
     {
         var parameters = new CircleParameters(direction, 4, startDegrees);
         GeneratedLayout layout = CircleGenerator.Generate(6, parameters);
 
-        Assert.That(layout.Positions, Has.Count.EqualTo(6));
-        Assert.That(layout.Positions[0].BearingDegrees, Is.EqualTo(Polar.Wrap(startDegrees)));
-        Assert.That(layout.Positions[1].BearingDegrees, Is.EqualTo(secondDegrees));
+        Assert.That(layout.Positions.Select(position => position.BearingDegrees),
+            Is.EqualTo(expectedBearings));
         Assert.That(layout.Positions.Select(position => position.RangeNm), Is.All.EqualTo(4));
     }
 
@@ -87,17 +87,15 @@ internal sealed class CircleGeneratorTests
     public void InvalidInputProducesNoTargets(int count, double radiusNm, double startDegrees)
     {
         var parameters = new CircleParameters(RotationDirection.Clockwise, radiusNm, startDegrees);
-        GeneratedLayout layout = CircleGenerator.Generate(count, parameters);
 
-        Assert.That(layout.IsValid, Is.False);
-        Assert.That(layout.Positions, Is.Empty);
-        Assert.That(layout.ErrorMessage, Is.Not.Empty);
+        AssertRejected(CircleGenerator.Generate(count, parameters));
     }
 
     [Test]
     public void UnknownDirectionIsNotTreatedAsCounterclockwise()
     {
         var parameters = new CircleParameters((RotationDirection)99, 2, 0);
-        Assert.That(CircleGenerator.Generate(3, parameters).IsValid, Is.False);
+
+        AssertRejected(CircleGenerator.Generate(3, parameters));
     }
 }

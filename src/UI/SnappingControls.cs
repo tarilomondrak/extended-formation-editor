@@ -9,7 +9,7 @@ namespace ExtendedFormationEditor.UI;
 /// <summary>Plot footer. Changing preferences never edits an existing station draft.</summary>
 internal sealed class SnappingControls
 {
-    private static readonly int[] BearingStepsDegrees = { 5, 10, 15, 30, 45, 90 };
+
     private readonly StationSnapping snapping;
     private readonly CheckBox enabled = new() { Content = "Snap" };
     private readonly ComboBox bearing = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -33,10 +33,12 @@ internal sealed class SnappingControls
 
     private void InitializeSelections()
     {
-        bearing.ItemsSource = BearingStepsDegrees.Select(step => step + "°").ToArray();
+        var bearingSteps = StationSnapping.BearingStepsDegrees;
+        bearing.ItemsSource = bearingSteps.Select(step => step + "°").ToArray();
         range.ItemsSource = StationSnapping.RangeStepsNm.Select(step =>
             step.ToString(CultureInfo.InvariantCulture) + " NM").ToArray();
-        bearing.SelectedIndex = Array.IndexOf(BearingStepsDegrees, snapping.BearingStepDegrees);
+
+        bearing.SelectedIndex = bearingSteps.IndexOf(snapping.BearingStepDegrees);
         RefreshRangeStep();
         enabled.IsChecked = snapping.Enabled;
         SetEnabled(snapping.Enabled);
@@ -57,7 +59,7 @@ internal sealed class SnappingControls
 
     internal void RefreshRangeStep()
     {
-        range.SelectedIndex = Array.IndexOf(StationSnapping.RangeStepsNm, snapping.RangeStepNm);
+        range.SelectedIndex = StationSnapping.RangeStepsNm.IndexOf(snapping.RangeStepNm);
     }
 
     private void UpdateSteps()
@@ -67,7 +69,7 @@ internal sealed class SnappingControls
             return;
         }
 
-        int bearingDegrees = BearingStepsDegrees[bearing.SelectedIndex];
+        int bearingDegrees = StationSnapping.BearingStepsDegrees[bearing.SelectedIndex];
         double rangeNm = StationSnapping.RangeStepsNm[range.SelectedIndex];
         // RefreshRangeStep can raise SelectionChanged synchronously during zoom.
         if (bearingDegrees == snapping.BearingStepDegrees && rangeNm == snapping.RangeStepNm)

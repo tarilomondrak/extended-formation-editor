@@ -18,6 +18,7 @@ internal sealed class FormationSession
     internal bool Invalidated { get; private set; }
 
     internal bool ReferenceChanged => SelectedReference != Snapshot.StoredReference;
+    internal bool HasEditableFollowers => Stations.Any(station => station.IsEditable);
     internal bool HasStationChanges => Stations.Any(station => station.HasChanges);
     internal bool HasChanges => ReferenceChanged || Name.HasChanges || HasStationChanges;
 

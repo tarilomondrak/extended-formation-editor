@@ -71,7 +71,7 @@ internal sealed class StationDrag
 
     internal void Preview(PlotProjection projection, float headingDegrees, StationSnapping snapping)
     {
-        if (movement == null || !movement.IsDragging)
+        if (movement == null || !movement.HasMoved)
         {
             return;
         }

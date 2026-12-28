@@ -1,6 +1,8 @@
 using System;
 using ExtendedFormationEditor.Core;
+using ExtendedFormationEditor.Core.Generators;
 using NUnit.Framework;
+using static ExtendedFormationEditor.Core.BearingReference;
 
 namespace ExtendedFormationEditor.Tests;
 
@@ -61,6 +63,70 @@ internal sealed class CoordinateBatchTests
         Assert.That(bow.BearingText, Is.EqualTo("-090"));
         Assert.That(bow.TryGetTarget(0, out _, out var bowCoordinates), Is.True);
         Assert.That(bowCoordinates, Is.EqualTo((269.75, 200.0)));
+    }
+
+    [Test]
+    public void ManualRangeEditPreservesGeneratedBearingsAndOtherFollowersUntilRegeneration()
+    {
+        var drafts = new[] { new CoordinateDraft(0, 55, 0), new CoordinateDraft(55, 0, 0) };
+        var parameters = new CircleParameters(RotationDirection.Clockwise, 3.125, 12.375);
+        GeneratedLayout layout = CircleGenerator.Generate(drafts.Length, parameters);
+        Assert.That(CoordinateDraft.TrySetTargets(drafts, layout.Positions), Is.True);
+
+        drafts[0].RangeText = "4.25";
+
+        Assert.That(drafts[0].TryGetTarget(0, out _, out var edited), Is.True);
+        Assert.That(edited, Is.EqualTo((12.375, 4.25)));
+        Assert.That(drafts[1].TryGetTarget(0, out _, out var untouched), Is.True);
+        Assert.That(untouched, Is.EqualTo((192.375, 3.125)));
+
+        GeneratedLayout regenerated = CircleGenerator.Generate(drafts.Length, parameters);
+        Assert.That(CoordinateDraft.TrySetTargets(drafts, regenerated.Positions), Is.True);
+        Assert.That(drafts[0].TryGetTarget(0, out _, out var restored), Is.True);
+        Assert.That(restored, Is.EqualTo((12.375, 3.125)));
+    }
+
+    [TestCase(GridNorth, GridNorth, 0, 0)]
+    [TestCase(RelativeToBow, GridNorth, 0, 0)]
+    [TestCase(GridNorth, RelativeToBow, 350, 10)]
+    [TestCase(RelativeToBow, RelativeToBow, 350, 10)]
+    public void GeneratedStationFollowsSelectedReferenceAcrossNorth(
+        BearingReference stored, BearingReference selected,
+        double initialGridDegrees, double finalGridDegrees)
+    {
+        double offsetDegrees = Polar.FrameOffsetDegrees(stored, selected, 350);
+        var draft = new CoordinateDraft(55, 0, offsetDegrees, selected);
+        var preview = new StationPreview(draft, stored, selected, 350);
+        GeneratedLayout layout = CircleGenerator.Generate(1, CircleParameters.Default);
+        Assert.That(CoordinateDraft.TrySetTargets(new[] { draft }, layout.Positions), Is.True);
+
+        preview.Refresh(350);
+        AssertGeneratedPosition(preview, 350, initialGridDegrees);
+
+        offsetDegrees = Polar.FrameOffsetDegrees(stored, selected, 10);
+        draft.FollowHeading(offsetDegrees);
+        preview.Refresh(10);
+        AssertGeneratedPosition(preview, 10, finalGridDegrees);
+        Assert.That(draft.TryGetTarget(offsetDegrees, out var target), Is.True);
+        Assert.That(target, Is.EqualTo(preview.Position));
+    }
+
+    private static void AssertGeneratedPosition(StationPreview preview, double headingDegrees,
+        double expectedGridDegrees)
+    {
+        // The default Circle starts 2 NM along +Z in the selected frame. Only the plot
+        // rotates that vector to grid north, at 50 pixels per NM on this 5 NM plot.
+        Assert.That(preview.Coordinates, Is.EqualTo((0.0, 2.0)));
+        Assert.That(preview.Position.x, Is.Zero);
+        Assert.That(preview.Position.z, Is.EqualTo(55.118992).Within(1e-5));
+
+        var projection = new PlotProjection(PlotScale.AtLeast(5), 250);
+        var actual = projection.StationOffset(preview.Position.x, preview.Position.z,
+            preview.Reference, headingDegrees);
+        var expected = PlotProjection.BearingOffset(expectedGridDegrees, 100);
+
+        Assert.That(actual.rightPixels, Is.EqualTo(expected.rightPixels).Within(1e-5));
+        Assert.That(actual.downPixels, Is.EqualTo(expected.downPixels).Within(1e-5));
     }
 
     [Test]

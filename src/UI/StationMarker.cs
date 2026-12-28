@@ -15,7 +15,8 @@ internal sealed class StationMarker
     private readonly TextBlock label;
     private readonly bool isLeader;
 
-    internal Canvas Root { get; } = new();
+    // Neither the dot nor its grab area should obscure an editable marker underneath.
+    internal Canvas Root { get; } = new() { IsHitTestVisible = false };
     internal double RangeNm => isLeader ? 0 : preview.RangeNm;
     internal BearingReference Reference => preview.Reference;
     internal (double bearingDegrees, double rangeNm) DisplayedTarget { get; private set; }
@@ -36,6 +37,7 @@ internal sealed class StationMarker
 
     internal void StyleFollower(Brush brush, bool editable)
     {
+        Root.IsHitTestVisible = editable;
         dot.Fill = brush;
         dot.Opacity = editable ? 1 : 0.7f;
     }

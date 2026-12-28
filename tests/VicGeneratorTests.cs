@@ -1,6 +1,7 @@
 using System.Linq;
 using ExtendedFormationEditor.Core.Generators;
 using NUnit.Framework;
+using static ExtendedFormationEditor.Tests.GeneratedLayoutAssertions;
 
 namespace ExtendedFormationEditor.Tests;
 
@@ -106,12 +107,5 @@ internal sealed class VicGeneratorTests
             Is.EqualTo(expected.Select(station => station.BearingDegrees)).Within(1e-12));
         Assert.That(layout.Positions.Select(position => position.RangeNm),
             Is.EqualTo(expected.Select(station => station.RangeNm)));
-    }
-
-    private static void AssertRejected(GeneratedLayout layout)
-    {
-        Assert.That(layout.IsValid, Is.False);
-        Assert.That(layout.Positions, Is.Empty);
-        Assert.That(layout.ErrorMessage, Is.Not.Empty);
     }
 }

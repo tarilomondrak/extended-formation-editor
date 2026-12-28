@@ -42,6 +42,8 @@ internal sealed class StationDragTests
         drag.Update(20, 0);
         drag.Update(0, 0);
 
+        // Redraw the original draft without overlaying or committing a snapped target.
+        Assert.That(drag.IsDragging, Is.True);
         Assert.That(drag.HasMoved, Is.False);
         drag.Update(1, 0);
         Assert.That(drag.HasMoved, Is.True);

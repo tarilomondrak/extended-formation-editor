@@ -22,8 +22,9 @@ internal sealed class EditorWindow
     internal FormationPlot Plot { get; }
     internal bool HostIsLoaded => host == MainGameView.Instance && host.IsLoaded;
 
-    internal EditorWindow(
-        MainGameView host, FormationPanel panel, FormationPlot plot, Action onClosed)
+    internal event Action Closed;
+
+    internal EditorWindow(MainGameView host, FormationPanel panel, FormationPlot plot)
     {
         this.host = host;
         Panel = panel;
@@ -50,7 +51,7 @@ internal sealed class EditorWindow
             Template = (ControlTemplate)host.TryFindResource("WindowLayoutNoScroll")
         };
         window.DataContext = window;
-        window.OnClosed += (_, _) => onClosed();
+        window.OnClosed += (_, _) => Closed?.Invoke();
         window.Content = SplitLayout();
     }
 
@@ -88,6 +89,12 @@ internal sealed class EditorWindow
     internal void BringToFront()
     {
         window.Manager?.BringToFront(window);
+    }
+
+    internal void SetEditingEnabled(bool enabled)
+    {
+        Plot.Root.IsEnabled = enabled;
+        Panel.SetEditingEnabled(enabled);
     }
 
     internal void Close()

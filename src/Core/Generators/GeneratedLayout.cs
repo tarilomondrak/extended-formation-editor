@@ -39,8 +39,11 @@ internal sealed class GeneratedLayout
             FormationPosition position = positions[index];
             if (!position.IsValid)
             {
-                return Failure($"Invalid position for follower {index + 1}. " +
-                    $"Range must be above 0 and at most {Polar.MaximumRangeNm} NM.");
+                string reason = position.HasFiniteBearing
+                    ? $"Range must be above 0 and at most {Polar.MaximumRangeNm} NM."
+                    : "Bearing must be a finite number.";
+
+                return Failure($"Invalid position for follower {index + 1}. {reason}");
             }
 
             targets[index] = new FormationPosition(

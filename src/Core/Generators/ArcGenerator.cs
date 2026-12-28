@@ -31,6 +31,8 @@ internal static class ArcGenerator
             double fraction = lastIndex == 0 ? 0 : (double)index / lastIndex - 0.5;
             double offsetDegrees = fraction * parameters.WidthDegrees;
             double bearingDegrees = parameters.CentreBearingDegrees + offsetDegrees;
+
+            // Reverse assignment, not the calculation, so both directions use identical bearings.
             int stationIndex = parameters.Direction == RotationDirection.Clockwise
                 ? index
                 : lastIndex - index;

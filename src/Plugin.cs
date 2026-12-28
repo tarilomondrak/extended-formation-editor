@@ -71,7 +71,15 @@ public sealed class Plugin : BaseUnityPlugin
     private void RemovePatches()
     {
         EditorZoomInput.Editor = null;
-        harmony.UnpatchSelf();
         FormationMenus.ClearCallbacks();
+
+        try
+        {
+            harmony.UnpatchSelf();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError($"Could not remove formation editor patches: {exception}");
+        }
     }
 }

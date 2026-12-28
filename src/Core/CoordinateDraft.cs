@@ -97,7 +97,6 @@ internal sealed class CoordinateDraft
         return true;
     }
 
-
     private void SetTarget(FormationPosition position)
     {
         bearingText = Polar.FormatBearing(position.BearingDegrees, reference);

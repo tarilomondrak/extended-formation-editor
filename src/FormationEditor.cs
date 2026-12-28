@@ -36,7 +36,7 @@ internal sealed class FormationEditor
         {
             if (window != null && !window.HostIsLoaded)
             {
-                ClearEditorSession();
+                DetachWindow();
             }
             else if (window != null && session?.Invalidated == false)
             {
@@ -47,7 +47,7 @@ internal sealed class FormationEditor
         catch (Exception exception)
         {
             log.LogError(exception);
-            ClearEditorSession();
+            Close();
         }
     }
 
@@ -71,7 +71,13 @@ internal sealed class FormationEditor
 
     internal void Close()
     {
-        window?.Close();
+        EditorWindow closing = window;
+        if (closing != null)
+        {
+            // CloseWindowNow raises OnClosed synchronously before removing the native window.
+            DetachWindow();
+            TryCleanup(closing.Close);
+        }
     }
 
     internal void OpenWindow(UnitFormation formation)
@@ -84,7 +90,7 @@ internal sealed class FormationEditor
 
         if (window != null && !window.HostIsLoaded)
         {
-            ClearEditorSession();
+            DetachWindow();
         }
 
         if (window != null)
@@ -93,18 +99,42 @@ internal sealed class FormationEditor
             return;
         }
 
-        var panel = new FormationPanel(host, OnCommandError, ChangeBearingReference,
-            () => LoadFormation(), Apply);
+        AttachWindow(host);
+        try
+        {
+            LoadMenuFormation(formation);
+            window.Show();
+        }
+        catch
+        {
+            Close();
+            throw;
+        }
+    }
+
+    private void AttachWindow(MainGameView host)
+    {
+        var panel = new FormationPanel(host);
         var plot = new FormationPlot(host, snapping);
-        window = new EditorWindow(host, panel, plot, ClearEditorSession);
         panel.BindPlot(plot);
-        LoadMenuFormation(formation);
-        window.Show();
+        window = new EditorWindow(host, panel, plot);
+
+        window.Closed += DetachWindow;
+        panel.CommandFailed += OnCommandError;
+        panel.ReferenceRequested += ChangeBearingReference;
+        panel.RevertRequested += Revert;
+        panel.ApplyRequested += Apply;
     }
 
     private void ReuseWindow(UnitFormation formation)
     {
         window.BringToFront();
+        if (session?.Invalidated == true)
+        {
+            // Keep the recovery instructions visible until Revert or Close.
+            return;
+        }
+
         if (session?.HasChanges == true || window.Panel.Generator.ValidationError != null)
         {
             if (formation != menuFormation)
@@ -130,34 +160,88 @@ internal sealed class FormationEditor
     private void OnCommandError(Exception exception)
     {
         log.LogError(exception);
-        window.Panel.Footer.SetStatus("Operation stopped. Check stations and log before retrying.");
-        session?.Invalidate();
+        InvalidateSession("Operation stopped. Click Revert to reload and check orders.");
     }
 
-    private void ClearEditorSession()
+    private void InvalidateSession(string message)
     {
-        window?.Panel.Navigation.ReleaseFocus();
+        session?.Invalidate();
+        TryCleanup(window.Plot.CancelDrag);
+        TryCleanup(window.Panel.Navigation.EndEditing);
+        window.SetEditingEnabled(false);
+        window.Panel.Footer.SetStatus(message);
+    }
+
+    private void DetachWindow()
+    {
+        EditorWindow previous = window;
+        if (previous == null)
+        {
+            return;
+        }
+
+        // Disconnect commands before releasing capture or focus can trigger Noesis events.
+        previous.Closed -= DetachWindow;
+        FormationPanel panel = previous.Panel;
+        panel.CommandFailed -= OnCommandError;
+        panel.ReferenceRequested -= ChangeBearingReference;
+        panel.RevertRequested -= Revert;
+        panel.ApplyRequested -= Apply;
+
         session = null;
         window = null;
         menuFormation = null;
+
+        TryCleanup(previous.Plot.CancelDrag);
+        TryCleanup(panel.Navigation.ReleaseFocus);
+    }
+
+    private void TryCleanup(Action cleanup)
+    {
+        try
+        {
+            cleanup();
+        }
+        catch (Exception exception)
+        {
+            // A failed redraw must not prevent the remaining native cleanup steps.
+            log.LogError(exception);
+        }
+    }
+
+    private bool EnsureCurrentSession()
+    {
+        if (session == null || session.Invalidated)
+        {
+            return false;
+        }
+
+        if (!session.Snapshot.IsCurrent())
+        {
+            InvalidateSession("Formation changed. Click Revert to reload it.");
+            return false;
+        }
+
+        return true;
     }
 
     private void ChangeBearingReference(BearingReference reference)
     {
-        if (session?.HasStationChanges == true || window.Panel.Generator.ValidationError != null)
+        if (!EnsureCurrentSession())
+        {
+            return;
+        }
+
+        if (session.HasStationChanges || window.Panel.Generator.ValidationError != null)
         {
             window.Panel.Footer.SetStatus("Apply or revert edits before switching bearings.");
             return;
         }
 
-        if (session == null || session.Invalidated || !session.Snapshot.IsCurrent())
-        {
-            window.Panel.Footer.SetStatus("Formation changed. Click Revert to reload it.");
-            return;
-        }
-
         LoadFormation(reference);
     }
+
+    private void Revert() => LoadFormation();
 
     private void LoadFormation(BearingReference? previewReference = null)
     {
@@ -169,6 +253,7 @@ internal sealed class FormationEditor
 
         if (!FormationSnapshot.CanOpen(menuFormation))
         {
+            window.SetEditingEnabled(false);
             window.Panel.Header.Load(null);
             window.Panel.Footer.SetStatus(
                 "Formation unavailable. Open another formation from its menu.");
@@ -182,6 +267,7 @@ internal sealed class FormationEditor
         window.Panel.Generator.Bind(session);
         window.Panel.Header.Load(session.Name);
         ShowStationAssignments();
+        window.SetEditingEnabled(true);
         ShowEditingInstructions();
     }
 
@@ -227,7 +313,7 @@ internal sealed class FormationEditor
         }
 
         nextLiveUpdateSeconds = Time.unscaledTime + LiveUpdateIntervalSeconds;
-        if (!session.Snapshot.IsCurrent())
+        if (!EnsureCurrentSession())
         {
             return;
         }
@@ -235,15 +321,15 @@ internal sealed class FormationEditor
         FormationPanel panel = window.Panel;
         session.Refresh(
             panel.Stations.EditingBearing, panel.Header.NameField.IsKeyboardFocusWithin);
+        panel.Generator.RefreshAvailability();
         UpdateFormationSummary();
         window.Plot.FollowHeading(session.HeadingDegrees);
     }
 
     private void Apply()
     {
-        if (session == null || session.Invalidated)
+        if (!EnsureCurrentSession())
         {
-            window.Panel.Footer.SetStatus("Formation changed. Click Revert to reload it.");
             return;
         }
 

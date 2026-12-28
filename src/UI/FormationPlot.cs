@@ -86,6 +86,8 @@ internal sealed class FormationPlot
         Root.Children.Add(snappingControls.Root);
     }
 
+    internal void CancelDrag() => drag.Cancel();
+
     internal void ClearStations()
     {
         drag.Cancel();
@@ -123,10 +125,9 @@ internal sealed class FormationPlot
         if (!station.IsLeader)
         {
             UpdateFollowerStyle(station);
+            station.ManualEdit += OnDraftChanged;
+            marker.BindInput(station, drag, () => StationSelected?.Invoke(station));
         }
-
-        station.ManualEdit += OnDraftChanged;
-        marker.BindInput(station, drag, () => StationSelected?.Invoke(station));
         overlay.Children.Add(marker.Root);
     }
 

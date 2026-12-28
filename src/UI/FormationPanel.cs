@@ -30,11 +30,17 @@ internal sealed class FormationPanel
     internal StationPanel Stations { get; }
     internal GeneratorPanel Generator { get; }
 
-    internal FormationPanel(MainGameView host, Action<Exception> onCommandError,
-        Action<BearingReference> changeReference, Action revert, Action apply)
+    internal event Action<Exception> CommandFailed;
+    internal event Action<BearingReference> ReferenceRequested;
+    internal event Action RevertRequested;
+    internal event Action ApplyRequested;
+
+    internal FormationPanel(MainGameView host)
     {
-        Header = new FormationHeader(changeReference, onCommandError);
-        Footer = new FormationFooter(revert, apply, onCommandError);
+        Header = new FormationHeader(reference => ReferenceRequested?.Invoke(reference),
+            ReportCommandError);
+        Footer = new FormationFooter(() => RevertRequested?.Invoke(),
+            () => ApplyRequested?.Invoke(), ReportCommandError);
         var fixedHeader = new StackPanel { Focusable = true };
         Navigation = new EditorFieldNavigation(Header.NameField, fixedHeader);
         Stations = new StationPanel(host, Navigation);
@@ -42,7 +48,7 @@ internal sealed class FormationPanel
         fixedHeader.Children.Add(Header.Controls);
         fixedHeader.Children.Add(Header.Details);
 
-        Generator = new GeneratorPanel(host, Navigation, Footer, onCommandError);
+        Generator = new GeneratorPanel(host, Navigation, Footer, ReportCommandError);
         inactiveTabBrush = host.TryFindResource("Brush.Window.BackgroundDark") as Brush;
         tabs.BorderBrush = host.TryFindResource("Brush.Border.Normal") as Brush;
         stationsTab = AddTab("Stations", Stations.Root);
@@ -52,6 +58,17 @@ internal sealed class FormationPanel
         AddRow(fixedHeader, GridLength.Auto);
         AddRow(tabs, new GridLength(1, GridUnitType.Star));
         AddRow(Footer.Root, GridLength.Auto);
+    }
+
+    private void ReportCommandError(Exception exception) => CommandFailed?.Invoke(exception);
+
+    internal void SetEditingEnabled(bool enabled)
+    {
+        // Keep the tabs and Revert available while showing a stale draft.
+        Header.Controls.IsEnabled = enabled;
+        Stations.Root.IsEnabled = enabled;
+        Generator.Root.IsEnabled = enabled;
+        Footer.SetApplyEnabled(enabled);
     }
 
     private void ConfigureTabs()
