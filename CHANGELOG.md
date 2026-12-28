@@ -2,15 +2,13 @@
 
 ## Unreleased
 
-- **Added:** Use Generate to arrange editable followers in Line Ahead, Line Abreast, Echelon, Vic, Circle or Arc formations, then adjust individual stations before applying.
+## 1.2.0 - 2026-12-28
+
+- **Added:** Use Generate to arrange editable followers in Line Ahead, Line Abreast, Echelon, Vic, Circle or Arc formations.
+- **Changed:** Selected text now uses a clearer cyan highlight.
 - **Fixed:** Typing a minus sign with the numeric keypad in an editor field no longer zooms the camera out.
-- **Changed:** Selected text now uses the same cyan highlight as the formation buttons.
-- **Changed:** Generate controls are disabled when no followers are editable. You can still rename the formation.
-- **Fixed:** An invalid generated bearing now reports a bearing error instead of a range error.
 - **Fixed:** The editor now warns when the formation or leader changes and pauses editing until you reload with Revert or close the window.
 - **Fixed:** Locked markers no longer block clicks on editable ships underneath them.
-- **Fixed:** Moving between Generate fields no longer clears the selected ship’s plot guides.
-- **Fixed:** Dragging back to the exact starting point now shows the original station position before release, even with snapping enabled.
 
 ## 1.1.0 - 2026-12-27
 

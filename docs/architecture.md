@@ -5,7 +5,7 @@ running battle. It owns the editing session and previews. Sea Power owns the for
 station assignments, navigation and saved game. **Apply is the only path from an editor
 draft to a live order.**
 
-This guide describes the v1.2.0 development cycle and its integration with Sea Power
+This guide describes Extended Formation Editor v1.2.0 and its integration with Sea Power
 build `27444012` (3D globe).
 See the [README](../README.md) for compatibility and build instructions.
 

@@ -13,7 +13,7 @@ public sealed class Plugin : BaseUnityPlugin
 {
     private const string PluginId = "io.github.tarilomondrak.extendedformationeditor";
     internal const string DisplayName = "Extended Formation Editor";
-    private const string Version = "1.1.0";
+    private const string Version = "1.2.0";
 
     private readonly Harmony harmony = new(PluginId);
     private FormationEditor editor;

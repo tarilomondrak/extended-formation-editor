@@ -1,14 +1,15 @@
 # Extended Formation Editor
 
 Plan and preview surface formations during a battle in _Sea Power: Naval Combat in the Missile Age_.
-The mod opens from the game's **Edit Formation** command. Drag ships into position or type exact
-bearings and ranges, then choose when to issue the orders.
+The mod opens from the game's **Edit Formation** command. Generate a formation, drag ships
+into position or type exact bearings and ranges, then choose when to issue the orders.
 
 See the [changelog](CHANGELOG.md) for release notes and unreleased changes.
 
 ## Features
 
 - See assigned stations, ship names and the leader's heading on a north-up plot that scales to fit.
+- Generate Line Ahead, Line Abreast, Echelon, Vic, Circle or Arc formations.
 - Drag stations freely or snap them to bearing and range increments.
 - Edit several stations before applying changes together.
 - Choose whether stations rotate with the leader or keep their grid bearings.
@@ -47,6 +48,34 @@ Right-click a formation in **Formation Manager** and choose **Edit Formation**, 
 a ship and choose **Formation → Edit Formation**. The editor targets the formation you
 right-clicked, regardless of map selection. There is no separate menu entry.
 
+The editor opens on **Stations**. Both tabs share the same preview. You can drag stations
+on either tab, and switching tabs never changes the layout.
+
+### Generate a formation
+
+Choose the bearing reference first, then open **Generate** and click a pattern. This replaces
+pending positions for editable followers in station-list order. The leader, locked ships and
+vacant stations are skipped. If no followers are editable, you can still rename the formation.
+
+| Pattern | How to arrange the ships |
+| --- | --- |
+| **Line Ahead** | Put the leader first or last and set the distance between ships. |
+| **Line Abreast** | Put the leader in the centre or at either end. With a central leader, choose which side gets the first follower. |
+| **Echelon** | Choose port or starboard. Set the angle aft from abreast, from 0° (abreast) to 90° (astern). |
+| **Vic** | Alternate followers between two wings. Choose leader first or last, the first side and an angle from 0° to less than 90°. |
+| **Circle** | Space followers evenly around the leader. Choose the radius, starting bearing and direction. |
+| **Arc** | Choose the radius, centre bearing, direction and total width (greater than 0° and less than 360°). One follower sits on the centre bearing. |
+
+Spacing is measured along each line or wing. Bearings use the selected reference: 000° is
+straight ahead in **Relative to bow** or north in **True / grid north**. Snapping only affects
+dragging. Each pattern remembers its last valid settings until you exit the game.
+
+Changing a setting or clicking the same pattern again regenerates the layout. Make individual
+adjustments **after** setting up the pattern. For example, choose **Circle**, set a 5 NM radius,
+then drag one escort farther out. **Apply** uses your adjusted positions without regenerating.
+Invalid settings leave the last valid preview visible and block **Apply** on both tabs.
+Correct the settings or use **Revert** to discard all pending edits.
+
 ### Position ships
 
 The plot shows **assigned stations**, not current ship positions. The arrow shows the leader's
@@ -62,9 +91,10 @@ easier to count.
   the outer fifth of the plot clear. You can manually zoom closer until a station reaches
   the outer ring. Zoom out first to drag a station beyond the current radius.
   In optical view, use the buttons; the camera retains the wheel.
-- **Select:** Click a dot to focus its bearing field, or click a numeric field to highlight its
-  station. A dashed cyan spoke and ring cross at its preview position. The two-line label
-  shows the bearing in the selected reference and the range in NM, even with snapping off.
+- **Select:** Click a dot to highlight the station. On **Stations**, this also focuses its
+  bearing field. Clicking a station's numeric field highlights it on the plot. A dashed cyan
+  spoke and ring cross at its preview position. The two-line label shows the bearing in the
+  selected reference and the range in NM, even with snapping off.
   Use **Tab** and **Shift+Tab** to move between editable coordinates. Click empty plot space
   to clear the selection.
 - **Drag:** Release a marker to update both fields. Movement stops at the outer ring or 200 NM,
@@ -100,7 +130,8 @@ it cannot undo orders already issued. Both actions refit the plot.
 
 ## Limitations
 
-- The editor supports live surface formations, not mission authoring or aircraft formations.
+- The editor supports live surface formations, not campaign deployment, mission authoring or
+  aircraft formations.
 - The leader and unsupported stations are locked. Ships on independent orders lock until they
   return to formation. If an edited ship locks, its draft is retained, but you must wait for it
   to unlock or **Revert** before applying. Locked followers or vacant stations block mode changes.
@@ -118,8 +149,9 @@ and BepInEx `5.4.23.2`. The legacy flat-map version has not been verified.
 | ---------- | -------- | ------------------------------------------------------------ |
 | **v1.0.0** | Released | Initial Steam Workshop release for live surface formations.  |
 | **v1.1.0** | Released | Plot zoom, snapping-aware grid and live station highlights.   |
-| **v1.2.0** | Planned  | Generate line abreast, column, wedge, and screen formations.  |
-| **v1.3.0** | Planned  | Integrate formation editing into the mission editor.          |
+| **v1.2.0** | Released | Six configurable formation patterns with live previews.      |
+| **v1.3.0** | Planned  | Edit surface formations on the campaign deployment screen.   |
+| Later      | Planned  | Support the standalone mission editor.                       |
 
 ## Building from source
 
