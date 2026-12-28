@@ -140,8 +140,8 @@ it cannot undo orders already issued. Both actions refit the plot.
 
 ## Compatibility
 
-Tested with Sea Power `0.9.3-261216b` (Steam build `27444012`, 3D globe), R.A.T.S. Keel `0.9.1`
-and BepInEx `5.4.23.2`. The legacy flat-map version has not been verified.
+Tested with Sea Power `0.9.3-261216b` (Steam build `27444012`, 3D globe), R.A.T.S. Keel
+`0.9.1` and `0.10.0`, and BepInEx `5.4.23.2`. The legacy flat-map version has not been verified.
 
 ## Roadmap
 
