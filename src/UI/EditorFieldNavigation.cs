@@ -9,9 +9,14 @@ namespace ExtendedFormationEditor.UI;
 /// <summary>Manages editor focus, Tab order and Sea Power typing ownership.</summary>
 internal sealed class EditorFieldNavigation
 {
+    private readonly Brush selectionBrush = StationHighlight.CreateRowBrush();
     private readonly TextBox nameField;
     private readonly StackPanel focusTarget;
-    private readonly List<TextBox> tabOrder = new();
+    private readonly List<TextBox> stationFields = new();
+    private readonly List<TextBox> parameterFields = new();
+    private bool showingParameters;
+
+    private List<TextBox> TabOrder => showingParameters ? parameterFields : stationFields;
 
     internal TextBox FocusedField { get; private set; }
     internal event Action FocusReleased;
@@ -32,14 +37,36 @@ internal sealed class EditorFieldNavigation
         };
     }
 
-    internal void RegisterField(TextBox field)
+    internal void RegisterStationField(TextBox field)
     {
-        tabOrder.Add(field);
+        stationFields.Add(field);
         RegisterTextField(field);
+    }
+
+    internal void RegisterParameter(TextBox field)
+    {
+        parameterFields.Add(field);
+        RegisterTextField(field);
+    }
+
+    internal void ShowParameters(bool visible)
+    {
+        EndEditing();
+        showingParameters = visible;
+    }
+
+    internal void ClearParameters()
+    {
+        EndEditing();
+        parameterFields.Clear();
     }
 
     private void RegisterTextField(TextBox field)
     {
+        // The selector hover brush already includes alpha. The native theme would
+        // multiply it by another 25%, making selected text almost indistinguishable.
+        field.SelectionBrush = selectionBrush;
+        field.SelectionOpacity = 1f;
         field.PreviewMouseLeftButtonDown += (_, click) => HandleFirstClick(field, click);
         field.GotKeyboardFocus += (_, _) =>
         {
@@ -75,7 +102,7 @@ internal sealed class EditorFieldNavigation
             return;
         }
 
-        int currentIndex = tabOrder.IndexOf(FocusedField);
+        int currentIndex = TabOrder.IndexOf(FocusedField);
         if (currentIndex >= 0)
         {
             FocusNextField(currentIndex, backwards);
@@ -84,6 +111,7 @@ internal sealed class EditorFieldNavigation
 
     private void FocusNextField(int currentIndex, bool backwards)
     {
+        List<TextBox> tabOrder = TabOrder;
         int step = backwards ? -1 : 1;
         int nextIndex = currentIndex;
         for (int remaining = tabOrder.Count; remaining > 0; remaining--)
@@ -145,14 +173,23 @@ internal sealed class EditorFieldNavigation
         }
     }
 
-    internal void ClearFields()
+    internal void EndEditing()
     {
-        if (nameField.IsKeyboardFocusWithin)
+        // Move the caret out of the field before hiding it. Focus loss can be synchronous.
+        if (FocusedField?.IsKeyboardFocusWithin == true)
         {
             focusTarget.Focus();
         }
 
-        ReleaseFocus();
-        tabOrder.Clear();
+        if (FocusedField != null)
+        {
+            ReleaseFocus();
+        }
+    }
+
+    internal void ClearStationFields()
+    {
+        EndEditing();
+        stationFields.Clear();
     }
 }

@@ -13,6 +13,7 @@ internal sealed class StationRow
     private readonly TextBox rangeField;
     private bool updatingFields;
 
+    internal Grid Root { get; }
     private EditableStation Station { get; }
     private CoordinateDraft Coordinates => Station.Coordinates;
 
@@ -21,18 +22,14 @@ internal sealed class StationRow
         Station = station;
         shipName = ShipLabel(station.Ship);
         string shipClass = station.Ship is Vessel ? station.Ship.ClassNameShort : null;
-        (nameLine, bearingField, rangeField) = panel.AddFields(
-            shipName, shipClass,
-            station.IsLeader ? "-" : Coordinates.BearingText,
-            station.IsLeader ? "-" : Coordinates.RangeText,
-            station.Preview, station.IsLeader);
+        (Root, nameLine, bearingField, rangeField) = panel.AddFields(shipName, shipClass, station);
 
         if (!station.IsLeader)
         {
             bearingField.TextChanged += (_, _) => UpdateDraft();
             bearingField.LostKeyboardFocus += (_, _) => FinishBearingEdit();
             rangeField.TextChanged += (_, _) => UpdateDraft();
-            station.CoordinatesChanged += RefreshCoordinateFields;
+            station.FieldsChanged += RefreshCoordinateFields;
             DisplayEditability();
         }
     }
@@ -88,17 +85,6 @@ internal sealed class StationRow
         finally
         {
             updatingFields = false;
-        }
-    }
-
-    internal void FollowHeading(float headingDegrees, TextBox focusedField)
-    {
-        bool editingBearing = bearingField == focusedField;
-        Station.FollowHeading(headingDegrees, editingBearing);
-
-        if (!Station.IsLeader && !editingBearing && bearingField.Text != Coordinates.BearingText)
-        {
-            RefreshCoordinateFields();
         }
     }
 

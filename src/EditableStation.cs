@@ -24,7 +24,8 @@ internal sealed class EditableStation
 
     // Independent orders can lock a ship without discarding its pending edit.
     internal bool HasChanges => Coordinates.HasChanges;
-    internal event Action CoordinatesChanged;
+    internal event Action FieldsChanged;
+    internal event Action ManualEdit;
 
     internal EditableStation(Station station, FormationSnapshot snapshot,
         BearingReference selectedReference, float headingDegrees)
@@ -61,7 +62,7 @@ internal sealed class EditableStation
             Coordinates.RangeText = range;
         }
 
-        RefreshPreview();
+        FinishManualEdit();
     }
 
     internal bool TrySetTarget(double bearingDegrees, double rangeNm)
@@ -71,15 +72,20 @@ internal sealed class EditableStation
             return false;
         }
 
-        RefreshPreview();
+        FinishManualEdit();
         return true;
     }
 
-    private void RefreshPreview()
+    private void FinishManualEdit()
     {
-        Preview.Refresh(previewHeadingDegrees);
-        CoordinatesChanged?.Invoke();
+        RefreshPreview();
+        NotifyFieldsChanged();
+        ManualEdit?.Invoke();
     }
+
+    internal void RefreshPreview() => Preview.Refresh(previewHeadingDegrees);
+
+    internal void NotifyFieldsChanged() => FieldsChanged?.Invoke();
 
     private BearingReference StoredReference()
     {
@@ -117,7 +123,12 @@ internal sealed class EditableStation
         {
             double offsetDegrees = Polar.FrameOffsetDegrees(
                 stored, Preview.Reference, headingDegrees);
+            string previousBearing = Coordinates.BearingText;
             Coordinates.FollowHeading(offsetDegrees);
+            if (Coordinates.BearingText != previousBearing)
+            {
+                NotifyFieldsChanged();
+            }
         }
     }
 

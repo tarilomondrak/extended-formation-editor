@@ -31,6 +31,8 @@ internal sealed class EditorWindow
 
         float availableWidth = host.ActualWidth - RightMargin;
         float width = Math.Max(MinimumWidth, Math.Min(InitialWidth, availableWidth));
+        float height = Math.Max(MinimumHeight, Math.Min(InitialHeight, host.ActualHeight));
+        float top = Math.Max(0, Math.Min(InitialTop, host.ActualHeight - height));
 
         // Follow SeaPower.AlarmClock's window-host convention: the command opens
         // a native window using the game view's template and its own data context.
@@ -38,12 +40,12 @@ internal sealed class EditorWindow
         {
             Header = Plugin.DisplayName,
             Width = width,
-            Height = InitialHeight,
+            Height = height,
             CanResize = true,
             MinWidth = MinimumWidth,
             MinHeight = MinimumHeight,
             X = Math.Max(0, availableWidth - width),
-            Y = InitialTop,
+            Y = top,
             Closable = true,
             Template = (ControlTemplate)host.TryFindResource("WindowLayoutNoScroll")
         };

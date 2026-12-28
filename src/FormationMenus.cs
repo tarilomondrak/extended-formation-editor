@@ -26,9 +26,8 @@ internal static class FormationMenus
         harmony.PatchAll(typeof(FormationMenus));
     }
 
-    internal static void Uninstall(Harmony harmony)
+    internal static void ClearCallbacks()
     {
-        harmony.UnpatchSelf();
         openEditor = null;
         log = null;
     }

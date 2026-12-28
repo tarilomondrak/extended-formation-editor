@@ -37,6 +37,32 @@ internal sealed class FormationNameDraftTests
     }
 
     [Test]
+    public void LiveRenameBecomesTheBaselineForLaterEdits()
+    {
+        var draft = new FormationNameDraft("Escort");
+        draft.FollowLiveName("Other");
+
+        Assert.That(draft.Text, Is.EqualTo("Other"));
+        Assert.That(draft.HasChanges, Is.False);
+
+        draft.Text = "New";
+        Assert.That(draft.TryPrepare("Other", out string name, out _), Is.True);
+        Assert.That(name, Is.EqualTo("New"));
+    }
+
+    [TestCase("New")]
+    [TestCase("")]
+    public void LiveRenamePreservesPendingInputAndConflictDetection(string text)
+    {
+        var draft = new FormationNameDraft("Escort") { Text = text };
+        draft.FollowLiveName("Other");
+
+        Assert.That(draft.Text, Is.EqualTo(text));
+        Assert.That(draft.HasChanges, Is.True);
+        Assert.That(draft.TryPrepare("Other", out _, out _), Is.False);
+    }
+
+    [Test]
     public void ConflictingRenameBlocksApplyWithoutDiscardingTheDraft()
     {
         var draft = new FormationNameDraft("Escort") { Text = "New" };

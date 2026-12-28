@@ -1,5 +1,6 @@
 using System;
 using ExtendedFormationEditor.Core;
+using ExtendedFormationEditor.UI.Generators;
 using Noesis;
 using SeapowerUI;
 
@@ -11,11 +12,23 @@ internal sealed class FormationPanel
     // Each control contributes its own margin to the outer inset.
     private const float PanelMargin = EditorStyle.PanelInset - EditorStyle.CellMargin;
 
+    private readonly TabControl tabs = new()
+    {
+        Margin = new Thickness(0, EditorStyle.ControlSpacing, 0, 0),
+        BorderThickness = new Thickness(0),
+        Padding = new Thickness(0),
+        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        VerticalContentAlignment = VerticalAlignment.Stretch
+    };
+    private readonly TabItem stationsTab;
+    private readonly Brush inactiveTabBrush;
+
     internal Grid Root { get; } = new() { Margin = new Thickness(PanelMargin) };
     internal FormationHeader Header { get; }
     internal FormationFooter Footer { get; }
     internal EditorFieldNavigation Navigation { get; }
     internal StationPanel Stations { get; }
+    internal GeneratorPanel Generator { get; }
 
     internal FormationPanel(MainGameView host, Action<Exception> onCommandError,
         Action<BearingReference> changeReference, Action revert, Action apply)
@@ -28,12 +41,127 @@ internal sealed class FormationPanel
 
         fixedHeader.Children.Add(Header.Controls);
         fixedHeader.Children.Add(Header.Details);
-        fixedHeader.Children.Add(Stations.ColumnHeadings);
-        Stations.RightInsetChanged += inset => fixedHeader.Margin = new Thickness(0, 0, inset, 0);
+
+        Generator = new GeneratorPanel(host, Navigation, Footer, onCommandError);
+        inactiveTabBrush = host.TryFindResource("Brush.Window.BackgroundDark") as Brush;
+        tabs.BorderBrush = host.TryFindResource("Brush.Border.Normal") as Brush;
+        stationsTab = AddTab("Stations", Stations.Root);
+        AddTab("Generate", Generator.Root);
+        ConfigureTabs();
 
         AddRow(fixedHeader, GridLength.Auto);
-        AddRow(Stations.Viewer, new GridLength(1, GridUnitType.Star));
+        AddRow(tabs, new GridLength(1, GridUnitType.Star));
         AddRow(Footer.Root, GridLength.Auto);
+    }
+
+    private void ConfigureTabs()
+    {
+        // The outlined headers replace the native red stripe in this tab strip only.
+        tabs.Resources = new ResourceDictionary
+        {
+            { "Brush.TabControl.Selected", new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)) }
+        };
+        tabs.SelectedIndex = 0;
+        UpdateTabHeaders();
+        tabs.SelectionChanged += OnTabChanged;
+    }
+
+    private Border TabHeader(string caption)
+    {
+        return new Border
+        {
+            Child = new TextBlock { Text = caption, FontSize = 12 },
+            ClipToBounds = true,
+            UseLayoutRounding = true,
+            BorderBrush = tabs.BorderBrush,
+            BorderThickness = new Thickness(1, 1, 1, 0),
+            CornerRadius = new CornerRadius(3, 3, 0, 0),
+            Padding = new Thickness(12, 5, 12, 5)
+        };
+    }
+
+    private Grid TabContent(FrameworkElement content)
+    {
+        // Use a single filled strip to avoid a possible seam in the native border.
+        var body = new Grid();
+        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        body.Children.Add(new Rectangle
+        {
+            Fill = tabs.BorderBrush,
+            Height = EditorStyle.SeparatorThickness,
+            Margin = new Thickness(0, 0, 0, EditorStyle.ControlSpacing),
+            IsHitTestVisible = false
+        });
+        Grid.SetRow(content, 1);
+        body.Children.Add(content);
+
+        return body;
+    }
+
+    private TabItem AddTab(string caption, FrameworkElement content)
+    {
+        var tab = new TabItem
+        {
+            Header = TabHeader(caption),
+            Content = TabContent(content),
+            // Keep the gap inside the TabPanel slot so the right edge is not clipped.
+            Padding = new Thickness(0, 0, EditorStyle.CellMargin, 0)
+        };
+
+        tabs.Items.Add(tab);
+
+        return tab;
+    }
+
+    private void UpdateTabHeaders()
+    {
+        foreach (TabItem tab in tabs.Items)
+        {
+            var header = (Border)tab.Header;
+            header.Background = tab.IsSelected ? null : inactiveTabBrush;
+        }
+    }
+
+    private void OnTabChanged(object sender, SelectionChangedEventArgs change)
+    {
+        // Selection changes in dropdowns inside the tabs also bubble through this control.
+        if (change.Source is TabControl source && source == tabs)
+        {
+            UpdateTabHeaders();
+            Navigation.ShowParameters(!stationsTab.IsSelected);
+            Stations.ClearSelection();
+        }
+    }
+
+    internal void ShowStations()
+    {
+        tabs.SelectedIndex = 0;
+    }
+
+    internal void BindPlot(FormationPlot plot)
+    {
+        plot.StationSelected += SelectFromPlot;
+        plot.SelectionCleared += Stations.ClearSelection;
+        Stations.ActiveStationChanged += plot.HighlightStation;
+        Stations.FieldLostFocus += plot.ExpandAfterEdit;
+        Generator.EditFinished += plot.ExpandAfterEdit;
+    }
+
+    private void SelectFromPlot(EditableStation station)
+    {
+        if (!stationsTab.IsSelected)
+        {
+            Navigation.EndEditing();
+        }
+
+        Stations.SelectStation(station, focusBearing: stationsTab.IsSelected);
+    }
+
+    internal void ClearAssignments()
+    {
+        Stations.ClearStations();
+        Generator.Bind(null);
     }
 
     internal void SetBearingReference(BearingReference selected, bool modeChanged)

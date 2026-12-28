@@ -13,12 +13,19 @@ See the [README](../README.md) for compatibility and build instructions.
 ```mermaid
 flowchart TD
     Plugin --> FormationMenus
+    Plugin --> EditorZoomInput
+    EditorZoomInput -->|Keyboard focus| FormationEditor
     FormationMenus -->|Right-clicked formation| FormationEditor
-    FormationEditor --> FormationSnapshot
+    FormationEditor --> FormationSession
+    FormationSession --> FormationSnapshot
+    FormationSession --> FormationNameDraft
+    FormationHeader --> FormationNameDraft
     FormationEditor --> EditorWindow
     EditorWindow --> FormationPanel
     FormationPanel --> FormationHeader
     FormationPanel --> StationPanel
+    FormationPanel --> GeneratorPanel
+    GeneratorPanel --> FormationSelector
     FormationPanel --> FormationFooter
     FormationPanel --> EditorFieldNavigation
     EditorWindow --> FormationPlot
@@ -27,7 +34,7 @@ flowchart TD
     FormationPlot --> StationDrag
     StationDrag --> MarkerDrag
     FormationPlot -->|Drop| EditableStation
-    FormationEditor --> EditableStation
+    FormationSession --> EditableStation
     StationRow --> EditableStation
     StationOrderService --> EditableStation
     EditableStation --> CoordinateDraft
@@ -42,20 +49,25 @@ flowchart TD
   the Harmony patches. `Update` forwards Unity frames, including while paused. `OnDestroy`
   removes this plugin's patches and closes the window.
 - [FormationEditor](../src/FormationEditor.cs) coordinates one window, its menu target,
-  pending edits and the selected bearing reference. Snapping preferences belong to this
-  longer-lived object, so closing the window does not reset them.
+  live polling and Apply. Snapping preferences survive closing the window.
+- [FormationSession](../src/FormationSession.cs) owns the snapshot, selected bearing reference,
+  name draft and leader-first station list. A reference preview retains the name draft while
+  rebuilding the station coordinates. Apply and Revert reload a fresh session.
 - [EditorWindow](../src/UI/EditorWindow.cs) hosts `FormationPlot` and `FormationPanel`.
   [PlotGrid](../src/UI/PlotGrid.cs) draws the rings, spokes and range labels and calculates
   the radius available to the plot. The plot positions the markers and handles interaction.
-- [FormationPanel](../src/UI/FormationPanel.cs) keeps formation-wide controls outside the
-  scrollable list. `FormationHeader` owns the name, bearing reference and navigation readout.
+- [FormationPanel](../src/UI/FormationPanel.cs) hosts native Noesis Stations and Generate tabs.
+  The shared `FormationHeader` displays the name, bearing reference and navigation readout.
   `FormationFooter` displays warnings and status and forwards Revert and Apply to the editor.
   `StationPanel` owns the column headings, selection and rows, including the locked leader
   first. Each `StationRow` displays one `EditableStation` and forwards field edits.
+- [GeneratorPanel](../src/UI/Generators/GeneratorPanel.cs) mounts parameter rows directly below
+  the selector. Each `IPatternPanel` owns its button caption, fixed diagram and parameter
+  controls. Switching tabs never generates a layout. Selecting a plot marker focuses its
+  bearing field only while Stations is visible.
 - [EditableStation](../src/EditableStation.cs) captures the station, ship and original position
-  and owns its coordinate draft, preview and live lock state. `FormationEditor` keeps these
-  objects in leader-first order independently of the row controls. Locked stations remain in
-  the collection so pending edits cannot silently disappear from Apply.
+  and owns its coordinate draft, preview and live lock state. Locked stations remain in the
+  session so pending edits cannot silently disappear from Apply.
 - [Core](../src/Core/) contains the geometry, snapping and draft logic. The plugin and the
   [test project](../tests/ExtendedFormationEditor.Tests.csproj) compile these sources directly.
   This keeps the runtime package to one DLL and allows tests without game assemblies.
@@ -101,15 +113,25 @@ not editable. Locking a row cancels active interaction but preserves its pending
 `typingElement` while editing text. It only clears those flags if the field still owns them.
 `MainGameView` consumes Tab before child controls receive it, so `FormationEditor` polls Unity
 keyboard input and forwards Tab and Shift+Tab to `EditorFieldNavigation`. It skips disabled
-fields and wraps within the coordinate list. `StationPanel` handles row highlighting separately.
+fields and wraps within the visible tab's numeric fields. Registered text boxes use the
+selector's cyan tint at full brush opacity instead of the native selection opacity multiplier.
+`StationPanel` tracks selection separately from which bearing field is being edited.
+Marker selection can request focus, but does not require it. The session updates previews and heading-dependent fields independently of the rows,
+leaving the focused bearing text and pending renames alone.
 
 `FormationPlot` handles Noesis `PreviewMouseWheel` on the plot canvas only, including at the
 zoom limits. It ignores zoom requests during mouse capture so drag offsets remain valid.
 Sea Power's `MouseControlState` normally disables camera interaction over Noesis UI. Handling
 an event does not suppress Unity's raw wheel input. Skip plot wheel zoom in optical view
 (`CameraManager.UpdateOpticalZoomInput` reads the wheel directly) and when the pointer is on
-a world display, which bypasses the UI guard. The buttons still work. The editor does not
-patch the camera or change global input flags for zooming.
+a world display, which bypasses the UI guard. The buttons still work.
+
+On build `27444012`, `CameraBase.handleFOVZoomOverride` reads `KeypadMinus` directly,
+bypassing `InputHandler.typingActive`. The [EditorZoomInput](../src/EditorZoomInput.cs)
+transpiler filters just that `Input.GetKey(KeyCode)` call while an editor text field has
+keyboard focus. Noesis still receives the sign. Regular minus, keypad plus, wheel input,
+FOV damping and reset handling are unchanged. If the expected key read is absent at startup,
+the plugin logs a warning and leaves the camera method unchanged. The editor remains usable.
 
 [PlotScale](../src/Core/PlotScale.cs) uses the same 0.5, 1, 2, 5, 10, 20… NM sequence for
 fitting and manual steps. Automatic fitting and expansion for off-plot edits keep stations
@@ -154,7 +176,60 @@ bearings use a negative sign in the readout and station list. The field accepts 
 input and converts it on focus loss, retaining the precise target. Grid bearings and leader
 headings stay unsigned.
 
-`EditableStation` refreshes its preview before notifying the numeric row and plot of edits.
+`EditableStation` refreshes its preview before notifying the numeric row and plot of manual
+edits. Live bearing text changes refresh the row without signalling a manual edit.
+
+### Generated positions
+
+`GeneratorPanel` subscribes to changes only after the selected panel has populated its fields.
+Selecting a pattern (including reselecting it) or changing a parameter requests a complete
+new layout. `GeneratorFields` reuses station number parsing. Each panel calls a typed Core
+generator.
+Only successfully accepted parameter values may be remembered across windows, never controls
+or pending coordinates.
+
+`FormationSession.TryGenerateLayout` refreshes eligibility and passes the number of eligible
+followers to the calculation. The returned
+[GeneratedLayout](../src/Core/Generators/GeneratedLayout.cs) contains ordered targets or an
+error. The session rechecks the same participants before
+`CoordinateDraft.TrySetTargets` checks the count and every position. Only then are drafts
+changed. The session refreshes all affected previews before notifying rows and the plot.
+Manual changes edit those same drafts; they require no generator state or special order path.
+
+[CircleGenerator](../src/Core/Generators/CircleGenerator.cs) places the first eligible follower
+at the start bearing in the selected reference. Each following bearing is offset from the start
+by its zero-based index times one turn divided by the eligible count, clockwise or
+counterclockwise. The leader stays at the centre. Neither heading nor snapping enters this
+calculation. `CirclePanel` remembers only the last accepted direction, radius and start bearing.
+
+[ArcGenerator](../src/Core/Generators/ArcGenerator.cs) uses a centre bearing and total width.
+A lone follower sits at the centre bearing. Otherwise the endpoints are included, giving one
+fewer interval than followers. Reversing direction reverses station order only. A width of
+0° or 360° would put both endpoints at the same bearing and is rejected.
+
+[LinearLayout](../src/Core/Generators/LinearLayout.cs) measures spacing along each wing from
+its leader, with the first eligible follower nearest. Line Ahead places followers astern or
+ahead according to leader position. Line Abreast extends away from an end leader or alternates
+sides around a centred leader. The selected first side gets the extra follower for odd counts.
+Only the longer wing determines whether spacing would exceed the 200 NM range limit.
+
+Echelon measures inclination aft from the front line, not from astern. The bearing is
+`270° − angle` to port or `90° + angle` to starboard, in the selected reference. At 0° the
+ships are abreast; at 90° they are directly astern. Angle never changes spacing.
+
+[VicGenerator](../src/Core/Generators/VicGenerator.cs) uses the same front line and alternates
+wings like centred Line Abreast. Leader last reflects both wings forward without swapping
+sides. A zero angle places followers abreast; 90° would overlap the two wings and is rejected.
+
+Like station fields, numeric parameters update the preview while typing and call
+`FormationPlot.ExpandAfterEdit` on focus loss. A pattern click or dropdown change completes
+an edit immediately. None of these actions shrinks the plot or resets manual zoom.
+
+Invalid input retains the last valid previews. The shared Apply command rejects a generator
+error on either tab, even for a pending rename. Successful Apply and Revert clear selection
+and errors without switching tabs. Apply never regenerates a layout.
+
+### Precision and display
 `CoordinateDraft.TrySetTarget` accepts both coordinates together at full precision. Invalid
 input leaves the draft unchanged. Editing one field later preserves the other coordinate's
 precision, even when the displayed text is rounded.

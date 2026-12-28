@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace ExtendedFormationEditor.Core;
 
 /// <summary>
@@ -59,18 +61,49 @@ internal sealed class CoordinateDraft
     /// <summary>Set both coordinates at full precision or leave the draft unchanged.</summary>
     internal bool TrySetTarget(double bearingDegrees, double rangeNm)
     {
-        if (double.IsNaN(rangeNm) || rangeNm <= 0 || rangeNm > Polar.MaximumRangeNm ||
-            double.IsNaN(bearingDegrees) || double.IsInfinity(bearingDegrees))
+        var position = new FormationPosition(bearingDegrees, rangeNm);
+        if (!position.IsValid)
         {
             return false;
         }
 
-        bearingText = Polar.FormatBearing(bearingDegrees, reference);
-        rangeText = Polar.FormatRange(rangeNm);
-        preciseBearingDegrees = Polar.Wrap(bearingDegrees);
-        preciseRangeNm = rangeNm;
+        SetTarget(position);
 
         return true;
+    }
+
+    /// <summary>Set targets in draft order only if the entire nonempty batch is valid.</summary>
+    internal static bool TrySetTargets(IReadOnlyList<CoordinateDraft> drafts,
+        IReadOnlyList<FormationPosition> positions)
+    {
+        if (drafts.Count == 0 || drafts.Count != positions.Count)
+        {
+            return false;
+        }
+
+        foreach (FormationPosition position in positions)
+        {
+            if (!position.IsValid)
+            {
+                return false;
+            }
+        }
+
+        for (int index = 0; index < drafts.Count; index++)
+        {
+            drafts[index].SetTarget(positions[index]);
+        }
+
+        return true;
+    }
+
+
+    private void SetTarget(FormationPosition position)
+    {
+        bearingText = Polar.FormatBearing(position.BearingDegrees, reference);
+        rangeText = Polar.FormatRange(position.RangeNm);
+        preciseBearingDegrees = Polar.Wrap(position.BearingDegrees);
+        preciseRangeNm = position.RangeNm;
     }
 
     private bool MatchesDisplayedBearing()

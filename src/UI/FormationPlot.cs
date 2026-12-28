@@ -39,7 +39,8 @@ internal sealed class FormationPlot
     private float radiusPixels;
 
     internal Grid Root { get; } = new();
-    internal event Action<EditableStation> BearingFocusRequested;
+    internal event Action<EditableStation> StationSelected;
+    internal event Action SelectionCleared;
 
     internal FormationPlot(MainGameView host, StationSnapping snapping)
     {
@@ -62,6 +63,7 @@ internal sealed class FormationPlot
         canvas.MouseLeftButtonDown += (_, click) =>
         {
             canvas.Focus();
+            SelectionCleared?.Invoke();
             click.Handled = true;
         };
         canvas.PreviewMouseWheel += OnMouseWheel;
@@ -123,7 +125,8 @@ internal sealed class FormationPlot
             UpdateFollowerStyle(station);
         }
 
-        marker.BindInput(station, drag, () => BearingFocusRequested?.Invoke(station));
+        station.ManualEdit += OnDraftChanged;
+        marker.BindInput(station, drag, () => StationSelected?.Invoke(station));
         overlay.Children.Add(marker.Root);
     }
 
@@ -138,7 +141,7 @@ internal sealed class FormationPlot
         var target = movement.Target(projection, headingDegrees, snapping);
         if (station.TrySetTarget(target.bearingDegrees, target.rangeNm))
         {
-            BearingFocusRequested?.Invoke(station);
+            StationSelected?.Invoke(station);
         }
     }
 
@@ -151,10 +154,21 @@ internal sealed class FormationPlot
 
     internal void HighlightStation(StationPreview preview)
     {
-        drag.Cancel();
-        if (preview == null || !markers.TryGetValue(preview, out activeMarker))
+        StationMarker nextMarker = null;
+        if (preview != null)
         {
-            activeMarker = null;
+            markers.TryGetValue(preview, out nextMarker);
+        }
+
+        if (nextMarker == activeMarker)
+        {
+            return;
+        }
+
+        drag.Cancel();
+        activeMarker = nextMarker;
+        if (activeMarker == null)
+        {
             highlight.Hide();
             return;
         }

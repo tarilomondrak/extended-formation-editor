@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+
 using BepInEx.Logging;
 using ExtendedFormationEditor.Core;
 using ExtendedFormationEditor.UI;
@@ -10,21 +10,20 @@ using UnityEngine;
 
 namespace ExtendedFormationEditor;
 
-/// <summary>Owns the active editor window, menu target and uncommitted formation edits.</summary>
+/// <summary>Coordinates the active window, its menu target and the editing session.</summary>
 internal sealed class FormationEditor
 {
     private const float LiveUpdateIntervalSeconds = 0.2f;
 
     private readonly ManualLogSource log;
     private readonly StationSnapping snapping = new();
-    private readonly List<EditableStation> stations = new();
     private EditorWindow window;
     private UnitFormation menuFormation;
-    private FormationSnapshot snapshot;
-    private BearingReference selectedReference;
+    private FormationSession session;
     private float nextLiveUpdateSeconds;
 
-    private bool ModeChanged => snapshot != null && selectedReference != snapshot.StoredReference;
+    internal bool IsEditingText =>
+        window?.Panel.Navigation.FocusedField?.IsKeyboardFocusWithin == true;
 
     internal FormationEditor(ManualLogSource log)
     {
@@ -39,7 +38,7 @@ internal sealed class FormationEditor
             {
                 ClearEditorSession();
             }
-            else if (window != null && snapshot != null)
+            else if (window != null && session?.Invalidated == false)
             {
                 HandleTabNavigation();
                 UpdateLiveStateIfDue();
@@ -98,9 +97,7 @@ internal sealed class FormationEditor
             () => LoadFormation(), Apply);
         var plot = new FormationPlot(host, snapping);
         window = new EditorWindow(host, panel, plot, ClearEditorSession);
-        plot.BearingFocusRequested += station => panel.Stations.RowFor(station).SelectBearing();
-        panel.Stations.ActiveStationChanged += window.Plot.HighlightStation;
-        panel.Stations.FieldLostFocus += window.Plot.ExpandAfterEdit;
+        panel.BindPlot(plot);
         LoadMenuFormation(formation);
         window.Show();
     }
@@ -108,8 +105,7 @@ internal sealed class FormationEditor
     private void ReuseWindow(UnitFormation formation)
     {
         window.BringToFront();
-        bool renamed = window.Panel.Header.NameDraft?.HasChanges == true;
-        if (ModeChanged || renamed || stations.Any(station => station.HasChanges))
+        if (session?.HasChanges == true || window.Panel.Generator.ValidationError != null)
         {
             if (formation != menuFormation)
             {
@@ -127,6 +123,7 @@ internal sealed class FormationEditor
         // A right-click does not necessarily change the map or camera selection.
         // Keep all subsequent commands bound to the menu's formation.
         menuFormation = formation;
+        window.Panel.ShowStations();
         LoadFormation();
     }
 
@@ -134,27 +131,26 @@ internal sealed class FormationEditor
     {
         log.LogError(exception);
         window.Panel.Footer.SetStatus("Operation stopped. Check stations and log before retrying.");
-        snapshot = null;
+        session?.Invalidate();
     }
 
     private void ClearEditorSession()
     {
         window?.Panel.Navigation.ReleaseFocus();
-        stations.Clear();
+        session = null;
         window = null;
         menuFormation = null;
-        snapshot = null;
     }
 
     private void ChangeBearingReference(BearingReference reference)
     {
-        if (stations.Any(station => station.HasChanges))
+        if (session?.HasStationChanges == true || window.Panel.Generator.ValidationError != null)
         {
             window.Panel.Footer.SetStatus("Apply or revert edits before switching bearings.");
             return;
         }
 
-        if (snapshot == null || !snapshot.IsCurrent())
+        if (session == null || session.Invalidated || !session.Snapshot.IsCurrent())
         {
             window.Panel.Footer.SetStatus("Formation changed. Click Revert to reload it.");
             return;
@@ -165,10 +161,13 @@ internal sealed class FormationEditor
 
     private void LoadFormation(BearingReference? previewReference = null)
     {
-        UnitFormation formation = menuFormation;
-        ClearStationEdits();
+        // A reference preview rebuilds the rows but must not discard a pending rename.
+        FormationNameDraft pendingName = previewReference.HasValue ? session.Name : null;
+        window.Panel.ClearAssignments();
+        window.Plot.ClearStations();
+        session = null;
 
-        if (!FormationSnapshot.CanOpen(formation))
+        if (!FormationSnapshot.CanOpen(menuFormation))
         {
             window.Panel.Header.Load(null);
             window.Panel.Footer.SetStatus(
@@ -176,80 +175,47 @@ internal sealed class FormationEditor
             return;
         }
 
-        // A bearing preview rebuilds station rows, but must preserve a pending rename.
-        if (!previewReference.HasValue)
-        {
-            window.Panel.Header.Load(formation.Name);
-        }
-
-        snapshot = new FormationSnapshot(formation);
-        selectedReference = previewReference ?? snapshot.StoredReference;
+        session = new FormationSession(menuFormation, previewReference, pendingName);
+        session.EditabilityChanged += window.Panel.Stations.RefreshEditability;
+        session.EditabilityChanged += window.Plot.UpdateFollowerStyle;
+        session.LayoutChanged += window.Plot.OnDraftChanged;
+        window.Panel.Generator.Bind(session);
+        window.Panel.Header.Load(session.Name);
         ShowStationAssignments();
         ShowEditingInstructions();
     }
 
-    private void ClearStationEdits()
-    {
-        window.Panel.Stations.ClearStations();
-        window.Plot.ClearStations();
-        stations.Clear();
-        snapshot = null;
-    }
-
     private void ShowStationAssignments()
     {
-        window.Panel.SetBearingReference(selectedReference, ModeChanged);
-
-        // Keep the summary, numeric fields and plot in the same frame during a turn.
-        float headingDegrees = snapshot.HeadingDegrees;
-        UpdateFormationSummary(headingDegrees);
-        PopulateStations(headingDegrees);
-
-        StationPanel panel = window.Panel.Stations;
-        foreach (EditableStation station in stations)
+        window.Panel.SetBearingReference(session.SelectedReference, session.ReferenceChanged);
+        UpdateFormationSummary();
+        foreach (EditableStation station in session.Stations)
         {
-            panel.AddStation(station);
-            station.CoordinatesChanged += window.Plot.OnDraftChanged;
+            window.Panel.Stations.AddStation(station);
         }
 
-        window.Plot.ShowAssignments(stations, selectedReference, headingDegrees);
+        window.Plot.ShowAssignments(
+            session.Stations, session.SelectedReference, session.HeadingDegrees);
     }
 
     private void ShowEditingInstructions()
     {
-        window.Panel.Footer.SetStatus(ModeChanged
+        window.Panel.Footer.SetStatus(session.ReferenceChanged
             ? "Apply to change station keeping. Revert to keep the current mode."
             : $"±{Polar.MaximumBearingDegrees} degrees, range above 0 to " +
                 $"{Polar.MaximumRangeNm} NM.");
     }
 
-    private void PopulateStations(float headingDegrees)
+    private void UpdateFormationSummary()
     {
-        // Keep the game's ordering among followers. Empty stations have no ship to edit.
-        var leaderFirst = snapshot.Formation.Stations
-            .OrderByDescending(station => station == snapshot.Leader);
-
-        foreach (Station station in leaderFirst)
-        {
-            if (station.UnitObject == null)
-            {
-                continue;
-            }
-
-            stations.Add(new EditableStation(station, snapshot, selectedReference, headingDegrees));
-        }
-    }
-
-    private void UpdateFormationSummary(float headingDegrees)
-    {
-        string heading = Polar.FormatBearing(headingDegrees);
+        string heading = Polar.FormatBearing(session.HeadingDegrees);
 
         // Sea Power initializes the speed limit to float.MaxValue before evaluating members.
-        float speedKnots = snapshot.Formation.MaxFormationSpeed.Value;
+        float speedKnots = session.Snapshot.Formation.MaxFormationSpeed.Value;
         string speed = speedKnots >= 0 && speedKnots < float.MaxValue
             ? $"{speedKnots:0.#} kt" : "—";
-        window.Panel.Header.Refresh(snapshot.Formation.Name,
-            $"Leader heading: {heading}° · Max speed: {speed}");
+
+        window.Panel.Header.Refresh($"Leader heading: {heading}° · Max speed: {speed}");
     }
 
     private void UpdateLiveStateIfDue()
@@ -261,48 +227,39 @@ internal sealed class FormationEditor
         }
 
         nextLiveUpdateSeconds = Time.unscaledTime + LiveUpdateIntervalSeconds;
-        if (!snapshot.IsCurrent())
+        if (!session.Snapshot.IsCurrent())
         {
             return;
         }
 
-        float headingDegrees = snapshot.HeadingDegrees;
-        UpdateFormationSummary(headingDegrees);
-
-        foreach (EditableStation station in stations)
-        {
-            RefreshStation(station, headingDegrees);
-        }
-
-        window.Plot.FollowHeading(headingDegrees);
-    }
-
-    private void RefreshStation(EditableStation station, float headingDegrees)
-    {
-        StationRow row = window.Panel.Stations.RowFor(station);
-        EditorFieldNavigation navigation = window.Panel.Navigation;
-        if (station.RefreshEditability())
-        {
-            row.RefreshEditability(navigation);
-            window.Plot.UpdateFollowerStyle(station);
-        }
-
-        row.FollowHeading(headingDegrees, navigation.FocusedField);
+        FormationPanel panel = window.Panel;
+        session.Refresh(
+            panel.Stations.EditingBearing, panel.Header.NameField.IsKeyboardFocusWithin);
+        UpdateFormationSummary();
+        window.Plot.FollowHeading(session.HeadingDegrees);
     }
 
     private void Apply()
     {
-        if (snapshot == null)
+        if (session == null || session.Invalidated)
         {
             window.Panel.Footer.SetStatus("Formation changed. Click Revert to reload it.");
             return;
         }
 
-        bool modeChanged = ModeChanged;
-        var service = new StationOrderService(snapshot, selectedReference);
-        FormationNameDraft name = window.Panel.Header.NameDraft;
-        if (!name.TryPrepare(snapshot.Formation.Name, out string replacement, out string error) ||
-            !service.TryApply(menuFormation, stations, out int stationCount, out error))
+        // A failed generation leaves the last valid drafts intact, even on Stations.
+        if (window.Panel.Generator.ValidationError is string generatorError)
+        {
+            window.Panel.Footer.SetStatus(generatorError);
+            return;
+        }
+
+        bool modeChanged = session.ReferenceChanged;
+        FormationSnapshot snapshot = session.Snapshot;
+        var service = new StationOrderService(snapshot, session.SelectedReference);
+        string currentName = snapshot.Formation.Name;
+        if (!session.Name.TryPrepare(currentName, out string replacement, out string error) ||
+            !service.TryApply(menuFormation, session.Stations, out int stationCount, out error))
         {
             window.Panel.Footer.SetStatus(error);
             return;

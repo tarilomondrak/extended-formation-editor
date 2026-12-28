@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Added:** Use Generate to arrange editable followers in Line Ahead, Line Abreast, Echelon, Vic, Circle or Arc formations, then adjust individual stations before applying.
+- **Fixed:** Typing a minus sign with the numeric keypad in an editor field no longer zooms the camera out.
+- **Changed:** Selected text now uses the same cyan highlight as the formation buttons.
+
 ## 1.1.0 - 2026-12-27
 
 - **Added:** Zoom with the mouse wheel or − and + buttons. Reset Zoom fits the formation without discarding edits.

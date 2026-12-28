@@ -14,30 +14,37 @@ internal sealed class StationPanel
     private readonly Brush activeRowBrush = StationHighlight.CreateRowBrush();
     private readonly StackPanel stationList = new();
     private readonly EditorFieldNavigation navigation;
-    private Grid activeRow;
+    private readonly Grid columnHeadings;
+    private EditableStation activeStation;
 
-    internal Grid ColumnHeadings { get; }
-    internal ScrollViewer Viewer { get; }
-    internal event Action<float> RightInsetChanged;
+    internal EditableStation EditingBearing { get; private set; }
+
+    internal Grid Root { get; } = new();
     internal event Action<StationPreview> ActiveStationChanged;
     internal event Action FieldLostFocus;
 
     internal StationPanel(MainGameView host, EditorFieldNavigation navigation)
     {
         this.navigation = navigation;
-        navigation.FocusReleased += () => HighlightRow(null, null);
+        navigation.FocusReleased += OnFocusReleased;
         highlightBrush = host.TryFindResource("Brush.Foreground.Highlight") as Brush;
 
-        ColumnHeadings = StationColumns(
+        columnHeadings = StationColumns(
             Label("Ship"),
             Label("Bearing (°)", TextAlignment.Center),
             Label("Range (NM)", TextAlignment.Center));
-        Viewer = ScrollableStations(host);
+        var viewer = ScrollableStations(host);
+        Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        Root.Children.Add(columnHeadings);
+        Grid.SetRow(viewer, 1);
+        Root.Children.Add(viewer);
     }
 
     internal void ClearStations()
     {
-        navigation.ClearFields();
+        navigation.ClearStationFields();
+        ClearSelection();
         rows.Clear();
         stationList.Children.Clear();
     }
@@ -47,28 +54,38 @@ internal sealed class StationPanel
         rows.Add(station, new StationRow(this, station));
     }
 
-    internal StationRow RowFor(EditableStation station) => rows[station];
-
-    internal (TextBlock nameLine, TextBox bearingField, TextBox rangeField) AddFields(
-        string name, string shipClass, string bearing, string range,
-        StationPreview preview, bool isLeader)
+    internal void RefreshEditability(EditableStation station)
     {
+        rows[station].RefreshEditability(navigation);
+        if (!station.IsEditable && activeStation == station)
+        {
+            ClearSelection();
+        }
+    }
+
+    internal (Grid row, TextBlock nameLine, TextBox bearingField, TextBox rangeField)
+        AddFields(string name, string shipClass, EditableStation station)
+    {
+        bool isLeader = station.IsLeader;
         TextBlock nameLine = HighlightedName(name);
         StackPanel shipLabel = ShipLabel(nameLine, shipClass, isLeader);
-        TextBox bearingField = CreateNumberField(bearing, !isLeader);
-        TextBox rangeField = CreateNumberField(range, !isLeader);
+        CoordinateDraft coordinates = station.Coordinates;
+        TextBox bearingField = EditorStyle.CreateNumberField(
+            isLeader ? "-" : coordinates.BearingText, !isLeader);
+        TextBox rangeField = EditorStyle.CreateNumberField(
+                    isLeader ? "-" : coordinates.RangeText, !isLeader);
         Grid row = StationColumns(shipLabel, bearingField, rangeField);
 
         // Register once: a follower can return to formation while the window is open.
         if (!isLeader)
         {
-            RegisterEditableField(bearingField, row, preview);
-            RegisterEditableField(rangeField, row, preview);
+            RegisterEditableField(bearingField, station, isBearing: true);
+            RegisterEditableField(rangeField, station, isBearing: false);
         }
 
         stationList.Children.Add(row);
 
-        return (nameLine, bearingField, rangeField);
+        return (row, nameLine, bearingField, rangeField);
     }
 
     private TextBlock HighlightedName(string name)
@@ -122,52 +139,61 @@ internal sealed class StationPanel
         return line;
     }
 
-    private static TextBox CreateNumberField(string text, bool editable)
-    {
-        return new TextBox
-        {
-            Text = text,
-            IsEnabled = editable,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(EditorStyle.CellMargin),
-            TextAlignment = TextAlignment.Center
-        };
-    }
 
-    private void RegisterEditableField(TextBox field, Grid row, StationPreview preview)
+    private void RegisterEditableField(TextBox field, EditableStation station, bool isBearing)
     {
-        navigation.RegisterField(field);
-        field.GotKeyboardFocus += (_, _) => HighlightRow(row, preview);
+        navigation.RegisterStationField(field);
+        field.GotKeyboardFocus += (_, _) =>
+        {
+            EditingBearing = isBearing ? station : null;
+            SelectStation(station, focusBearing: false);
+        };
         field.LostKeyboardFocus += (_, _) => FieldLostFocus?.Invoke();
     }
 
-    private void HighlightRow(Grid row, StationPreview preview)
+    private void OnFocusReleased()
     {
-        if (activeRow != null)
+        EditingBearing = null;
+        ClearSelection();
+    }
+
+    internal void SelectStation(EditableStation station, bool focusBearing)
+    {
+        // Moving focus may synchronously clear the previous selection.
+        if (focusBearing)
         {
-            activeRow.Background = null;
+            rows[station].SelectBearing();
         }
 
-        activeRow = row;
-        if (row != null)
+        SetSelection(station);
+    }
+
+    internal void ClearSelection() => SetSelection(null);
+
+    private void SetSelection(EditableStation station)
+    {
+        if (activeStation == station)
         {
-            row.Background = activeRowBrush;
+            return;
         }
 
-        ActiveStationChanged?.Invoke(preview);
+        if (activeStation != null)
+        {
+            rows[activeStation].Root.Background = null;
+        }
+
+        activeStation = station;
+        if (station != null)
+        {
+            rows[station].Root.Background = activeRowBrush;
+        }
+
+        ActiveStationChanged?.Invoke(station?.Preview);
     }
 
     private ScrollViewer ScrollableStations(MainGameView host)
     {
-        var viewer = new ScrollViewer
-        {
-            Content = stationList,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Template = (ControlTemplate)host.TryFindResource("WindowScrollView"),
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
-        };
+        var viewer = EditorStyle.ScrollableContent(host, stationList);
 
         // The header stays outside the scrolling area. Match its right inset to the
         // actual space taken by the scrollbar, including at different UI scales.
@@ -180,7 +206,7 @@ internal sealed class StationPanel
     private void AlignHeader(ScrollViewer viewer)
     {
         float rightInset = Math.Max(0, viewer.ActualWidth - stationList.ActualWidth);
-        RightInsetChanged?.Invoke(rightInset);
+        columnHeadings.Margin = new Thickness(0, 0, rightInset, 0);
     }
 
     // Star sizing gives the ship name all space left after the two numeric columns.

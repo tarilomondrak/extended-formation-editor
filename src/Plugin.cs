@@ -29,7 +29,30 @@ public sealed class Plugin : BaseUnityPlugin
         catch (Exception exception)
         {
             Logger.LogError(exception);
-            FormationMenus.Uninstall(harmony);
+            RemovePatches();
+            return;
+        }
+
+        InstallZoomGuard();
+    }
+
+    private void InstallZoomGuard()
+    {
+        try
+        {
+            harmony.PatchAll(typeof(EditorZoomInput));
+            EditorZoomInput.Editor = editor;
+            if (!EditorZoomInput.KeypadMinusMatched)
+            {
+                Logger.LogWarning("No KeypadMinus input read found in " +
+                    "CameraBase.handleFOVZoomOverride. Numpad minus may zoom the camera " +
+                    "while typing in the formation editor.");
+            }
+        }
+        catch (Exception exception)
+        {
+            // A changed camera implementation must not disable the editor itself.
+            Logger.LogWarning($"Could not filter camera zoom while typing: {exception}");
         }
     }
 
@@ -41,7 +64,14 @@ public sealed class Plugin : BaseUnityPlugin
 
     private void OnDestroy()
     {
-        FormationMenus.Uninstall(harmony);
+        RemovePatches();
         editor?.Close();
+    }
+
+    private void RemovePatches()
+    {
+        EditorZoomInput.Editor = null;
+        harmony.UnpatchSelf();
+        FormationMenus.ClearCallbacks();
     }
 }

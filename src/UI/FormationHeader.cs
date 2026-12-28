@@ -17,6 +17,7 @@ internal sealed class FormationHeader
         ItemsSource = new[] { "Relative to bow", "True / grid north" }
     };
     private int activeReferenceIndex = -1;
+    private FormationNameDraft nameDraft;
 
     internal Grid Controls { get; }
     internal TextBox NameField { get; } = new()
@@ -32,8 +33,6 @@ internal sealed class FormationHeader
         TextWrapping = TextWrapping.Wrap
     };
 
-    internal FormationNameDraft NameDraft { get; private set; }
-
     internal FormationHeader(
         Action<BearingReference> changeReference, Action<Exception> onCommandError)
     {
@@ -41,9 +40,9 @@ internal sealed class FormationHeader
         Controls = FormationControls(changeReference);
         NameField.TextChanged += (_, _) =>
         {
-            if (NameDraft != null)
+            if (nameDraft != null)
             {
-                NameDraft.Text = NameField.Text;
+                nameDraft.Text = NameField.Text;
             }
         };
     }
@@ -94,20 +93,20 @@ internal sealed class FormationHeader
         }
     }
 
-    internal void Load(string name)
+    internal void Load(FormationNameDraft name)
     {
-        NameDraft = name == null ? null : new FormationNameDraft(name);
-        NameField.IsEnabled = NameDraft != null;
-        NameField.Text = name ?? "Formation unavailable";
+        nameDraft = name;
+        NameField.IsEnabled = name != null;
+        NameField.Text = name?.Text ?? "Formation unavailable";
         Details.Text = "";
     }
 
-    internal void Refresh(string name, string navigation)
+    internal void Refresh(string navigation)
     {
-        // Live updates must not reset the caret or overwrite a pending rename.
-        if (!NameDraft.HasChanges && !NameField.IsKeyboardFocusWithin && NameDraft.Text != name)
+        // Avoid resetting the caret on every live update.
+        if (NameField.Text != nameDraft.Text)
         {
-            Load(name);
+            NameField.Text = nameDraft.Text;
         }
 
         if (Details.Text != navigation)
