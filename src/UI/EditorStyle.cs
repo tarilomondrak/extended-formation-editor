@@ -1,5 +1,4 @@
 using Noesis;
-using SeapowerUI;
 
 namespace ExtendedFormationEditor.UI;
 
@@ -14,13 +13,14 @@ internal static class EditorStyle
     internal const float CellMargin = ControlSpacing / 2;
     internal const float NumberColumnWidth = 102 + 2 * CellMargin;
 
-    internal static ScrollViewer ScrollableContent(MainGameView host, FrameworkElement content)
+    internal static ScrollViewer ScrollableContent(
+        FrameworkElement resources, FrameworkElement content)
     {
         return new ScrollViewer
         {
             Content = content,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Template = (ControlTemplate)host.TryFindResource("WindowScrollView"),
+            Template = (ControlTemplate)resources.TryFindResource("WindowScrollView"),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };

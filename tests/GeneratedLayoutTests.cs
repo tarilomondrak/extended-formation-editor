@@ -1,4 +1,5 @@
 using ExtendedFormationEditor.Core;
+using ExtendedFormationEditor.Core.Editing;
 using ExtendedFormationEditor.Core.Generators;
 using NUnit.Framework;
 using static ExtendedFormationEditor.Tests.GeneratedLayoutAssertions;

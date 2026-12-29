@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
+using ExtendedFormationEditor.UI.Plot;
 using Noesis;
 using SeaPower;
-using SeapowerUI;
 
 namespace ExtendedFormationEditor.UI;
 
@@ -10,10 +10,10 @@ namespace ExtendedFormationEditor.UI;
 internal sealed class EditorFieldNavigation
 {
     private readonly Brush selectionBrush = StationHighlight.CreateRowBrush();
-    private readonly TextBox nameField;
-    private readonly StackPanel focusTarget;
+    private readonly FrameworkElement focusTarget;
     private readonly List<TextBox> stationFields = new();
     private readonly List<TextBox> parameterFields = new();
+    private TextBox nameField;
     private bool showingParameters;
 
     private List<TextBox> TabOrder => showingParameters ? parameterFields : stationFields;
@@ -21,18 +21,22 @@ internal sealed class EditorFieldNavigation
     internal TextBox FocusedField { get; private set; }
     internal event Action StationFieldFocusReleased;
 
-    internal EditorFieldNavigation(TextBox nameField, StackPanel focusTarget)
+    internal EditorFieldNavigation(FrameworkElement focusTarget)
     {
-        this.nameField = nameField;
         this.focusTarget = focusTarget;
+    }
 
+    /// <summary>An editable name participates in typing ownership, not numeric Tab order.</summary>
+    internal void RegisterNameField(TextBox field)
+    {
+        nameField = field;
         RegisterTextField(nameField);
         nameField.PreviewKeyDown += (_, key) =>
         {
             if (key.Key == Key.Return)
             {
                 key.Handled = true;
-                this.focusTarget.Focus();
+                focusTarget.Focus();
             }
         };
     }
@@ -88,7 +92,7 @@ internal sealed class EditorFieldNavigation
         click.Handled = true;
     }
 
-    /// <summary>MainGameView consumes Tab, so the editor forwards it from Unity input.</summary>
+    /// <summary>Move focus within the visible tab's numeric fields.</summary>
     internal void MoveFieldFocus(bool backwards)
     {
         if (FocusedField == null || !FocusedField.IsKeyboardFocusWithin)

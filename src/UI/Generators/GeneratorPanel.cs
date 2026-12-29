@@ -1,8 +1,12 @@
 using System;
+using ExtendedFormationEditor.Core.Editing;
+using ExtendedFormationEditor.Core.Generators;
 using Noesis;
-using SeapowerUI;
 
 namespace ExtendedFormationEditor.UI.Generators;
+
+/// <summary>The host validates participants before assigning a pattern to local drafts.</summary>
+internal delegate bool TryGenerateLayout(Func<int, GeneratedLayout> generate, out string error);
 
 /// <summary>Routes deliberate pattern edits to the current session, never to live orders.</summary>
 internal sealed class GeneratorPanel
@@ -19,9 +23,10 @@ internal sealed class GeneratorPanel
     };
     private readonly Border parameterHost = new();
     private readonly EditorFieldNavigation navigation;
-    private readonly FormationFooter footer;
+    private readonly Action<string> setStatus;
     private readonly Action<Exception> onCommandError;
     private FormationSession session;
+    private TryGenerateLayout tryGenerateLayout;
     private IPatternPanel activePattern;
     private GeneratorFields fields;
 
@@ -29,25 +34,40 @@ internal sealed class GeneratorPanel
     internal string ValidationError { get; private set; }
     internal event Action EditFinished;
 
-    internal GeneratorPanel(MainGameView host, EditorFieldNavigation navigation,
-        FormationFooter footer, Action<Exception> onCommandError)
+    internal GeneratorPanel(FrameworkElement resources, EditorFieldNavigation navigation,
+        Action<string> setStatus, Action<Exception> onCommandError)
     {
         this.navigation = navigation;
-        this.footer = footer;
+        this.setStatus = setStatus;
         this.onCommandError = onCommandError;
         var content = new StackPanel();
         content.Children.Add(selector.Root);
         content.Children.Add(unavailableNotice);
         content.Children.Add(parameterHost);
-        Root = EditorStyle.ScrollableContent(host, content);
+        Root = EditorStyle.ScrollableContent(resources, content);
         selector.Selected += SelectPattern;
     }
 
-    internal void Bind(FormationSession currentSession)
+    internal void Bind(FormationSession currentSession, TryGenerateLayout generate)
     {
+        session = currentSession;
+        tryGenerateLayout = generate;
+        RefreshAvailability();
+    }
+
+    // A closing window must disconnect without moving focus back into its controls.
+    internal void Unbind()
+    {
+        session = null;
+        tryGenerateLayout = null;
+    }
+
+    internal void Reset()
+    {
+        // Clearing controls can synchronously move focus and raise field events.
+        Unbind();
         ClearPattern();
         selector.ClearSelection();
-        session = currentSession;
         RefreshAvailability();
     }
 
@@ -82,6 +102,11 @@ internal sealed class GeneratorPanel
 
     private void SelectPattern(IPatternPanel pattern)
     {
+        if (session == null)
+        {
+            return;
+        }
+
         try
         {
             if (pattern != activePattern)
@@ -126,7 +151,7 @@ internal sealed class GeneratorPanel
         }
 
         ValidationError = $"Generate: {error}";
-        footer.SetStatus(ValidationError);
+        setStatus(ValidationError);
     }
 
     private void Regenerate()
@@ -138,7 +163,7 @@ internal sealed class GeneratorPanel
 
         try
         {
-            if (!session.TryGenerateLayout(activePattern.Generate, out string error))
+            if (!tryGenerateLayout(activePattern.Generate, out string error))
             {
                 ReportGenerationFailure(error);
                 return;
@@ -146,7 +171,7 @@ internal sealed class GeneratorPanel
 
             activePattern.RememberParameters();
             ValidationError = null;
-            footer.SetStatus(string.Empty);
+            setStatus(string.Empty);
         }
         catch (Exception exception)
         {

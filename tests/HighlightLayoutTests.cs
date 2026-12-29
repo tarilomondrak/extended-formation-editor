@@ -1,5 +1,5 @@
 using System;
-using ExtendedFormationEditor.Core;
+using ExtendedFormationEditor.Core.Plot;
 using NUnit.Framework;
 
 namespace ExtendedFormationEditor.Tests;

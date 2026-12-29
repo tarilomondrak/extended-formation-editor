@@ -50,9 +50,18 @@ Use file-scoped namespaces matching the directory structure:
 
 | Directory | Namespace | Responsibility |
 | --- | --- | --- |
-| `src/` | `ExtendedFormationEditor` | Plugin lifecycle, editor session and game integration |
-| `src/Core/` | `ExtendedFormationEditor.Core` | Geometry, drafts and validation |
-| `src/UI/` | `ExtendedFormationEditor.UI` | Noesis controls and input handling |
+| `src/` | `ExtendedFormationEditor` | Plugin entry point and lifecycle |
+| `src/Core/` | `ExtendedFormationEditor.Core` | Geometry and formation values |
+| `src/Core/Editing/` | `ExtendedFormationEditor.Core.Editing` | Drafts and station previews |
+| `src/Core/Generators/` | `ExtendedFormationEditor.Core.Generators` | Formation layouts and parameters |
+| `src/Core/Plot/` | `ExtendedFormationEditor.Core.Plot` | Projection, scale, snapping and drag calculations |
+| `src/UI/` | `ExtendedFormationEditor.UI` | Panel composition, styling and field navigation |
+| `src/UI/Generators/` | `ExtendedFormationEditor.UI.Generators` | Pattern selection and parameter fields |
+| `src/UI/Plot/` | `ExtendedFormationEditor.UI.Plot` | Plot rendering and interaction |
+| `src/UI/Stations/` | `ExtendedFormationEditor.UI.Stations` | Station list and numeric controls |
+| `src/Live/` | `ExtendedFormationEditor.Live` | Live session, validation and station orders |
+| `src/Live/Patches/` | `ExtendedFormationEditor.Live.Patches` | Menu and camera Harmony patches |
+| `src/Live/UI/` | `ExtendedFormationEditor.Live.UI` | Live window, header and footer |
 | `tests/` | `ExtendedFormationEditor.Tests` | Standalone NUnit tests |
 
 Both projects compile `src/Core/` directly. Keep it independent of Unity, Noesis, Sea Power,

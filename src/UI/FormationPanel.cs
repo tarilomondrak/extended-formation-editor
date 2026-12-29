@@ -1,8 +1,8 @@
-using System;
-using ExtendedFormationEditor.Core;
+using ExtendedFormationEditor.Core.Editing;
 using ExtendedFormationEditor.UI.Generators;
+using ExtendedFormationEditor.UI.Plot;
+using ExtendedFormationEditor.UI.Stations;
 using Noesis;
-using SeapowerUI;
 
 namespace ExtendedFormationEditor.UI;
 
@@ -24,51 +24,31 @@ internal sealed class FormationPanel
     private readonly Brush inactiveTabBrush;
 
     internal Grid Root { get; } = new() { Margin = new Thickness(PanelMargin) };
-    internal FormationHeader Header { get; }
-    internal FormationFooter Footer { get; }
     internal EditorFieldNavigation Navigation { get; }
     internal StationPanel Stations { get; }
     internal GeneratorPanel Generator { get; }
 
-    internal event Action<Exception> CommandFailed;
-    internal event Action<BearingReference> ReferenceRequested;
-    internal event Action RevertRequested;
-    internal event Action ApplyRequested;
-
-    internal FormationPanel(MainGameView host)
+    internal FormationPanel(FrameworkElement resources, FrameworkElement header,
+        FrameworkElement footer, EditorFieldNavigation navigation, GeneratorPanel generator)
     {
-        Header = new FormationHeader(reference => ReferenceRequested?.Invoke(reference),
-            ReportCommandError);
-        Footer = new FormationFooter(() => RevertRequested?.Invoke(),
-            () => ApplyRequested?.Invoke(), ReportCommandError);
-        var fixedHeader = new StackPanel { Focusable = true };
-        Navigation = new EditorFieldNavigation(Header.NameField, fixedHeader);
-        Stations = new StationPanel(host, Navigation);
-
-        fixedHeader.Children.Add(Header.Controls);
-        fixedHeader.Children.Add(Header.Details);
-
-        Generator = new GeneratorPanel(host, Navigation, Footer, ReportCommandError);
-        inactiveTabBrush = host.TryFindResource("Brush.Window.BackgroundDark") as Brush;
-        tabs.BorderBrush = host.TryFindResource("Brush.Border.Normal") as Brush;
+        Navigation = navigation;
+        Generator = generator;
+        Stations = new StationPanel(resources, navigation);
+        inactiveTabBrush = resources.TryFindResource("Brush.Window.BackgroundDark") as Brush;
+        tabs.BorderBrush = resources.TryFindResource("Brush.Border.Normal") as Brush;
         stationsTab = AddTab("Stations", Stations.Root);
         AddTab("Generate", Generator.Root);
         ConfigureTabs();
 
-        AddRow(fixedHeader, GridLength.Auto);
+        AddRow(header, GridLength.Auto);
         AddRow(tabs, new GridLength(1, GridUnitType.Star));
-        AddRow(Footer.Root, GridLength.Auto);
+        AddRow(footer, GridLength.Auto);
     }
-
-    private void ReportCommandError(Exception exception) => CommandFailed?.Invoke(exception);
 
     internal void SetEditingEnabled(bool enabled)
     {
-        // Keep the tabs and Revert available while showing a stale draft.
-        Header.Controls.IsEnabled = enabled;
         Stations.Root.IsEnabled = enabled;
         Generator.Root.IsEnabled = enabled;
-        Footer.SetApplyEnabled(enabled);
     }
 
     private void ConfigureTabs()
@@ -177,14 +157,8 @@ internal sealed class FormationPanel
 
     internal void ClearAssignments()
     {
+        Generator.Reset();
         Stations.ClearStations();
-        Generator.Bind(null);
-    }
-
-    internal void SetBearingReference(BearingReference selected, bool modeChanged)
-    {
-        Footer.SetWaypointWarning(modeChanged);
-        Header.SetBearingReference(selected);
     }
 
     private void AddRow(FrameworkElement content, GridLength height)

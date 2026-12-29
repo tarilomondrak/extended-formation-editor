@@ -1,6 +1,8 @@
 using System;
 using ExtendedFormationEditor.Core;
+using ExtendedFormationEditor.Core.Editing;
 using ExtendedFormationEditor.Core.Generators;
+using ExtendedFormationEditor.Core.Plot;
 using NUnit.Framework;
 using static ExtendedFormationEditor.Core.BearingReference;
 

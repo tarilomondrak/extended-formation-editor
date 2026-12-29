@@ -1,4 +1,5 @@
 using ExtendedFormationEditor.Core;
+using ExtendedFormationEditor.Core.Editing;
 using NUnit.Framework;
 using static ExtendedFormationEditor.Core.BearingReference;
 

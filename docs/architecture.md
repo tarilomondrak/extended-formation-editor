@@ -5,9 +5,26 @@ running battle. It owns the editing session and previews. Sea Power owns the for
 station assignments, navigation and saved game. **Apply is the only path from an editor
 draft to a live order.**
 
-This guide describes Extended Formation Editor v1.2.0 and its integration with Sea Power
-build `27444012` (3D globe).
-See the [README](../README.md) for compatibility and build instructions.
+This guide describes the live editor during v1.3.0 development and its integration with
+Sea Power build `27444012` (3D globe). See the [README](../README.md) for compatibility
+and build instructions.
+
+## Source layout
+
+Directories under `src/` match namespaces under `ExtendedFormationEditor`.
+[Plugin](../src/Plugin.cs) is the entry point.
+
+- [Core](../src/Core/) contains game-independent geometry. `Core.Editing` holds drafts and
+  previews, `Core.Generators` builds layouts and `Core.Plot` handles plot calculations.
+- [UI](../src/UI/) composes the editor panels and manages field navigation. `UI.Stations`,
+  `UI.Generators` and `UI.Plot` contain the controls for each part of the editor.
+- [Live](../src/Live/) owns the live session, validation and station orders. `Live.Patches`
+  contains the menu and camera hooks. `Live.UI` hosts the window, header and footer.
+
+Shared controls look up brushes and templates through a Noesis `FrameworkElement` supplied
+by the host. Rows and markers use `Core.Editing.EditableStation` without accessing live ships.
+`Core.Editing.FormationSession` owns local editing state and layout assignment.
+`LiveFormationSession` loads live stations and validates them around each generation request.
 
 ## Component map
 
@@ -17,17 +34,18 @@ flowchart TD
     Plugin --> EditorZoomInput
     EditorZoomInput -->|Keyboard focus| FormationEditor
     FormationMenus -->|Right-clicked formation| FormationEditor
-    FormationEditor --> FormationSession
-    FormationSession --> FormationSnapshot
-    FormationSession --> FormationNameDraft
+    FormationEditor --> LiveFormationSession
+    LiveFormationSession --> FormationSession
+    LiveFormationSession --> FormationSnapshot
+    LiveFormationSession --> FormationNameDraft
     FormationHeader --> FormationNameDraft
     FormationEditor --> EditorWindow
     EditorWindow --> FormationPanel
-    FormationPanel --> FormationHeader
+    EditorWindow --> FormationHeader
     FormationPanel --> StationPanel
     FormationPanel --> GeneratorPanel
     GeneratorPanel --> FormationSelector
-    FormationPanel --> FormationFooter
+    EditorWindow --> FormationFooter
     FormationPanel --> EditorFieldNavigation
     EditorWindow --> FormationPlot
     FormationPlot --> PlotGrid
@@ -35,9 +53,13 @@ flowchart TD
     FormationPlot --> StationDrag
     StationDrag --> MarkerDrag
     FormationPlot -->|Drop| EditableStation
+    GeneratorPanel --> FormationSession
+    GeneratorPanel -->|Generation callback| LiveFormationSession
+    LiveFormationSession --> LiveStation
     FormationSession --> EditableStation
+    LiveStation --> EditableStation
     StationRow --> EditableStation
-    StationOrderService --> EditableStation
+    StationOrderService --> LiveStation
     EditableStation --> CoordinateDraft
     EditableStation --> StationPreview
     StationPreview --> CoordinateDraft
@@ -50,17 +72,23 @@ flowchart TD
   the Harmony patches. `Update` forwards Unity frames, including while paused. `OnDestroy`
   clears the static callbacks before removing this plugin's patches. If unpatching fails,
   menu hooks leave native commands alone and shutdown still closes the editor.
-- [FormationEditor](../src/FormationEditor.cs) coordinates one window, its menu target,
+- [FormationEditor](../src/Live/FormationEditor.cs) coordinates one window, its menu target,
   live polling and Apply. Snapping preferences survive closing the window.
-- [FormationSession](../src/FormationSession.cs) owns the snapshot, selected bearing reference,
-  name draft and leader-first station list. A reference preview retains the name draft while
+- [LiveFormationSession](../src/Live/LiveFormationSession.cs) owns the snapshot, name draft and
+  leader-first live station bindings. A reference preview retains the name draft while
   rebuilding the station coordinates. Apply and Revert reload a fresh session.
-- [EditorWindow](../src/UI/EditorWindow.cs) hosts `FormationPlot` and `FormationPanel`.
-  [PlotGrid](../src/UI/PlotGrid.cs) draws the rings, spokes and range labels and calculates
+- [FormationSession](../src/Core/Editing/FormationSession.cs) keeps the same editable stations
+  in display order, the selected bearing reference and the heading sampled by the host.
+  It reports pending station edits even when an edited follower becomes locked.
+- [EditorWindow](../src/Live/UI/EditorWindow.cs) hosts `FormationPlot` and `FormationPanel`.
+  [PlotGrid](../src/UI/Plot/PlotGrid.cs) draws the rings, spokes and range labels and calculates
   the radius available to the plot. The plot positions the markers and handles interaction.
-- [FormationPanel](../src/UI/FormationPanel.cs) hosts native Noesis Stations and Generate tabs.
-  The shared `FormationHeader` displays the name, bearing reference and navigation readout.
-  `FormationFooter` displays warnings and status and forwards Revert and Apply to the editor.
+- The live window supplies the [header](../src/Live/UI/FormationHeader.cs) and
+  [footer](../src/Live/UI/FormationFooter.cs) as Noesis elements. The header displays the
+  name, bearing reference and navigation readout. The footer displays warnings and status
+  and offers Revert and Apply. The generator reports validation messages through a callback.
+- [FormationPanel](../src/UI/FormationPanel.cs) places the native Noesis Stations and Generate
+  tabs between the supplied elements.
   `StationPanel` manages the ordered list, selection and fixed headings, with the locked
   leader first. `StationRow` builds the controls for one `EditableStation`, forwards edits
   and reports focus changes to the panel. Headings and rows use the same column layout.
@@ -68,16 +96,17 @@ flowchart TD
   the selector. Each `IPatternPanel` owns its button caption, fixed diagram and parameter
   controls. Switching tabs never generates a layout. Selecting a plot marker focuses its
   bearing field only while Stations is visible.
-- [EditableStation](../src/EditableStation.cs) captures the station, ship and original position
-  and owns its coordinate draft, preview and live lock state. Locked stations remain in the
-  session so pending edits cannot silently disappear from Apply.
+- [LiveStation](../src/Live/LiveStation.cs) captures the original station, ship and position.
+  It supplies display labels and eligibility to one
+  [EditableStation](../src/Core/Editing/EditableStation.cs), which owns the draft and preview.
+  Locking a station keeps that same draft in the session so Apply cannot silently skip it.
 - [Core](../src/Core/) contains the geometry, snapping and draft logic. The plugin and the
   [test project](../tests/ExtendedFormationEditor.Tests.csproj) compile these sources directly.
   This keeps the runtime package to one DLL and allows tests without game assemblies.
 
 ## Opening the editor
 
-[FormationMenus](../src/FormationMenus.cs) installs two Harmony postfixes. They run after the
+[FormationMenus](../src/Live/Patches/FormationMenus.cs) installs two Harmony postfixes. They run after the
 native menus are built, before Noesis binds the returned items.
 
 | Sea Power entry point | Where the command lives | Target |
@@ -95,11 +124,11 @@ menu, checks that the vessel is still commandable and belongs to that formation 
 `FormationEditor.OpenWindow` checks the host and formation again. It brings an existing window
 forward rather than creating a second session. Pending edits block switching formations.
 
-[EditorWindow](../src/UI/EditorWindow.cs) uses `SeapowerUI.Window`, the `WindowLayoutNoScroll`
+[EditorWindow](../src/Live/UI/EditorWindow.cs) uses `SeapowerUI.Window`, the `WindowLayoutNoScroll`
 template and `WindowHostCommands.OpenWindowCommand` on `MainGameView.Instance`. The mod does not
 patch the shared window host or replace `FormationView`, which is also used in mission authoring.
 
-Each window forwards its commands through its own panel events. On closure or host unload,
+Each `EditorWindow` forwards live commands through its own events. On closure or host unload,
 the editor disconnects those events before releasing mouse capture and keyboard ownership.
 Late events from that window cannot operate on its replacement. An unexpected update failure
 also requests a native close. Sea Power raises `OnClosed` synchronously in `CloseWindowNow`,
@@ -107,7 +136,7 @@ so the editor detaches first and never requests a second close from `OnClosed`.
 
 ## Live state and input
 
-[FormationSnapshot](../src/FormationSnapshot.cs) captures the formation, leader station, leader
+[FormationSnapshot](../src/Live/FormationSnapshot.cs) captures the formation, leader station, leader
 vessel and stored bearing reference. The snapshot is not a copy of the simulation. The leader's
 `Heading.Value` and `UnitFormation.MaxFormationSpeed.Value` remain live. A speed of
 `float.MaxValue` means no limit has been calculated yet; the header shows a dash.
@@ -119,13 +148,15 @@ for inspection. Revert discards pending changes and reloads live assignments; cl
 discards the draft. A command failure uses the same recovery path because some orders may
 already have been issued.
 
-For a current snapshot, each `EditableStation` checks
+For a current snapshot, each `LiveStation` checks
 membership, occupant and original `StationPosition`, as well as command eligibility. The leader,
 disabled stations, independent ships, rotation overrides and height-controlled formations are
 not editable. Locking a row cancels active interaction but preserves its pending edits.
 
 [EditorFieldNavigation](../src/UI/EditorFieldNavigation.cs) sets `InputHandler.typingActive` and
 `typingElement` while editing text. It only clears those flags if the field still owns them.
+The live window registers its editable name separately. Enter or Tab leaves the name field
+without adding it to either numeric navigation cycle.
 `MainGameView` consumes Tab before child controls receive it, so `FormationEditor` polls Unity
 keyboard input and forwards Tab and Shift+Tab to `EditorFieldNavigation`. It skips disabled
 fields and wraps within the visible tab's numeric fields. Registered text boxes use the
@@ -140,18 +171,18 @@ leaving the focused bearing text and pending renames alone.
 `FormationPlot` handles Noesis `PreviewMouseWheel` on the plot canvas only, including at the
 zoom limits. It ignores zoom requests during mouse capture so drag offsets remain valid.
 Sea Power's `MouseControlState` normally disables camera interaction over Noesis UI. Handling
-an event does not suppress Unity's raw wheel input. Skip plot wheel zoom in optical view
-(`CameraManager.UpdateOpticalZoomInput` reads the wheel directly) and when the pointer is on
-a world display, which bypasses the UI guard. The buttons still work.
+an event does not suppress Unity's raw wheel input. The plot calls `FormationEditor.CanZoomWithWheel`
+on each eligible wheel event. The live editor reserves the wheel for the camera in optical view
+and over world displays, which bypass the UI guard. The zoom buttons still work.
 
 On build `27444012`, `CameraBase.handleFOVZoomOverride` reads `KeypadMinus` directly,
-bypassing `InputHandler.typingActive`. The [EditorZoomInput](../src/EditorZoomInput.cs)
+bypassing `InputHandler.typingActive`. The [EditorZoomInput](../src/Live/Patches/EditorZoomInput.cs)
 transpiler filters just that `Input.GetKey(KeyCode)` call while an editor text field has
 keyboard focus. Noesis still receives the sign. Regular minus, keypad plus, wheel input,
 FOV damping and reset handling are unchanged. If the expected key read is absent at startup,
 the plugin logs a warning and leaves the camera method unchanged. The editor remains usable.
 
-[PlotScale](../src/Core/PlotScale.cs) uses the same 0.5, 1, 2, 5, 10, 20… NM sequence for
+[PlotScale](../src/Core/Plot/PlotScale.cs) uses the same 0.5, 1, 2, 5, 10, 20… NM sequence for
 fitting and manual steps. Automatic fitting and expansion for off-plot edits keep stations
 within 80% of the radius, independent of the visible ring count. Apply and Revert refit the
 reloaded assignments. Manual zoom allows the farthest preview, including locked stations,
@@ -162,7 +193,7 @@ the plot only when necessary and refresh both the grid and zoom controls. For ma
 only if necessary. The button and wheel share this calculation. Only an actual zoom updates
 the preference and dropdown; automatic fitting and zoom-out preserve the selection.
 
-[PlotGridLayout](../src/Core/PlotGridLayout.cs) chooses visible multiples of the snap steps
+[PlotGridLayout](../src/Core/Plot/PlotGridLayout.cs) chooses visible multiples of the snap steps
 without changing drag precision. The plot always draws its boundary, even for a partial final
 interval. `FormationPlot` passes the selected bearing reference, not the stored one. In
 bow-relative mode each heading update repositions the spokes even with snapping disabled.
@@ -171,17 +202,17 @@ The labels stay fixed to grid north.
 ## From input to preview
 
 The plot shows **assigned offsets from the leader**, not the ships' current world positions.
-Both editing paths converge on [CoordinateDraft](../src/Core/CoordinateDraft.cs):
+Both editing paths converge on [CoordinateDraft](../src/Core/Editing/CoordinateDraft.cs):
 
-- **Numeric input:** [StationRow](../src/UI/StationRow.cs) forwards text to `EditableStation`.
-  [StationPreview](../src/Core/StationPreview.cs) uses `TryGetTarget` to resolve the proposed
+- **Numeric input:** [StationRow](../src/UI/Stations/StationRow.cs) forwards text to `EditableStation`.
+  [StationPreview](../src/Core/Editing/StationPreview.cs) uses `TryGetTarget` to resolve the proposed
   position. Incomplete text leaves the last valid preview visible but still blocks Apply.
-- **Dragging:** [StationDrag](../src/UI/StationDrag.cs) captures the pointer on the plot canvas.
-  [MarkerDrag](../src/Core/MarkerDrag.cs) tracks displacement from the press, preserving the
+- **Dragging:** [StationDrag](../src/UI/Plot/StationDrag.cs) captures the pointer on the plot canvas.
+  [MarkerDrag](../src/Core/Plot/MarkerDrag.cs) tracks displacement from the press, preserving the
   grab offset. The marker follows the pointer after five pixels of movement. Returning to
   the exact press point restores the draft preview and cancels a drop there without resetting
   the drag threshold. Preview and drop
-  both use [PlotProjection](../src/Core/PlotProjection.cs) to convert the destination into
+  both use [PlotProjection](../src/Core/Plot/PlotProjection.cs) to convert the destination into
   the selected frame before optional snapping. A preview never changes the draft. On release,
   `FormationPlot` resolves the final pointer position using the current scale, heading and
   snapping settings, even if no redraw occurred. A valid drop updates `EditableStation`
@@ -201,6 +232,12 @@ edits. Live bearing text changes refresh the row without signalling a manual edi
 
 ### Generated positions
 
+`GeneratorPanel` reads the reference and follower availability from the shared editing session.
+The live editor binds `LiveFormationSession.TryGenerateLayout` as the generation callback, so
+requests still pass through live validation. Reloading disconnects both bindings before
+clearing parameter fields, which can move focus synchronously. Closing only disconnects
+the bindings so the generator does not move focus into a closing window.
+
 `GeneratorPanel` subscribes to changes only after the selected panel has populated its fields.
 Selecting a pattern (including reselecting it) or changing a parameter requests a complete
 new layout. `GeneratorFields` reuses station number parsing. Each panel calls a typed Core
@@ -213,12 +250,13 @@ on the tab. This does not create a validation error or prevent a rename. Live po
 controls when a follower unlocks without regenerating or clearing existing errors. The same
 rule applies if the last follower locks between a poll and a generation request.
 
-`FormationSession.TryGenerateLayout` refreshes eligibility and passes the number of eligible
+`LiveFormationSession.TryGenerateLayout` refreshes eligibility and passes the number of eligible
 followers to the calculation. The returned
 [GeneratedLayout](../src/Core/Generators/GeneratedLayout.cs) contains ordered targets or an
-error. The session rechecks the same participants before
-`CoordinateDraft.TrySetTargets` checks the count and every position. Only then are drafts
-changed. The session refreshes all affected previews before notifying rows and the plot.
+error. The live session revalidates the same ships and stations. `FormationSession.TrySetLayout`
+checks the ordered participants against the editable stations, then `CoordinateDraft.TrySetTargets`
+checks the count and every position before changing any draft. The session refreshes all
+affected previews before notifying rows and finally the plot.
 Manual changes edit those same drafts; they require no generator state or special order path.
 
 [CircleGenerator](../src/Core/Generators/CircleGenerator.cs) places the first eligible follower
@@ -280,9 +318,9 @@ The selected reference can differ from the stored reference until Apply.
 
 ## Applying changes
 
-1. `FormationEditor.Apply` checks the [name draft](../src/Core/FormationNameDraft.cs) for a
+1. `FormationEditor.Apply` checks the [name draft](../src/Core/Editing/FormationNameDraft.cs) for a
    blank or conflicting rename. A rename alone does not require any station orders.
-2. [StationOrderService.TryApply](../src/StationOrderService.cs) rechecks the menu target,
+2. [StationOrderService.TryApply](../src/Live/StationOrderService.cs) rechecks the menu target,
    command eligibility, leader and original storage frame. It samples heading once for the
    batch, revalidates affected stations and resolves their drafts again. It never uses the cached
    preview as an order. All orders must pass validation before the first is issued.

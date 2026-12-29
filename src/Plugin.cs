@@ -1,4 +1,6 @@
 using System;
+using ExtendedFormationEditor.Live;
+using ExtendedFormationEditor.Live.Patches;
 using BepInEx;
 using HarmonyLib;
 

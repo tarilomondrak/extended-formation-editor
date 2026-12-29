@@ -1,4 +1,5 @@
 using System;
+using ExtendedFormationEditor.UI.Plot;
 using Noesis;
 
 namespace ExtendedFormationEditor.UI.Generators;
