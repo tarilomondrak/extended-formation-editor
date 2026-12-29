@@ -95,8 +95,7 @@ easier to count.
   bearing field. Clicking a station's numeric field highlights it on the plot. A dashed cyan
   spoke and ring cross at its preview position. The two-line label shows the bearing in the
   selected reference and the range in NM, even with snapping off.
-  Use **Tab** and **Shift+Tab** to move between editable coordinates. Click empty plot space
-  to clear the selection.
+  Click empty plot space to clear the selection.
 - **Drag:** Release a marker to update both fields. Movement stops at the outer ring or 200 NM,
   whichever is closer. Dropping on the exact centre cancels the move.
 - **Snap:** Choose 5°, 10°, 15°, 30°, 45° or 90° and 0.5, 1, 2, 5 or 10 NM. Snapping follows
@@ -113,7 +112,10 @@ easier to count.
   the field. Grid bearings and leader headings still use compass degrees.
 
 Valid edits move markers immediately. Incomplete or invalid input leaves the last valid preview
-visible. If a marker moves off the plot, leave the field to expand the scale.
+visible. On either tab, press **Enter** to leave a numeric field without issuing orders.
+**Tab** and **Shift+Tab** cycle between editable numeric fields. If there's only one, as in
+**Line Ahead** and **Line Abreast**, either shortcut leaves it. The plot expands if needed
+when you leave a field.
 
 ### Choose a reference and apply changes
 

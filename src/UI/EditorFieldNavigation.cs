@@ -20,6 +20,7 @@ internal sealed class EditorFieldNavigation
 
     internal TextBox FocusedField { get; private set; }
     internal event Action StationFieldFocusReleased;
+    internal event Action EnterConsumed;
 
     internal EditorFieldNavigation(FrameworkElement focusTarget)
     {
@@ -30,15 +31,7 @@ internal sealed class EditorFieldNavigation
     internal void RegisterNameField(TextBox field)
     {
         nameField = field;
-        RegisterTextField(nameField);
-        nameField.PreviewKeyDown += (_, key) =>
-        {
-            if (key.Key == Key.Return)
-            {
-                key.Handled = true;
-                focusTarget.Focus();
-            }
-        };
+        RegisterTextField(field);
     }
 
     internal void RegisterStationField(TextBox field)
@@ -72,12 +65,23 @@ internal sealed class EditorFieldNavigation
         field.SelectionBrush = selectionBrush;
         field.SelectionOpacity = 1f;
         field.PreviewMouseLeftButtonDown += (_, click) => HandleFirstClick(field, click);
+        field.PreviewKeyDown += FinishOnEnter;
         field.GotKeyboardFocus += (_, _) =>
         {
             ClaimFocus(field);
             field.SelectAll();
         };
         field.LostKeyboardFocus += (_, _) => ReleaseField(field);
+    }
+
+    private void FinishOnEnter(object sender, KeyEventArgs key)
+    {
+        if (key.Key == Key.Return)
+        {
+            key.Handled = true;
+            EnterConsumed?.Invoke();
+            focusTarget.Focus();
+        }
     }
 
     private static void HandleFirstClick(TextBox field, MouseButtonEventArgs click)
@@ -118,7 +122,7 @@ internal sealed class EditorFieldNavigation
         List<TextBox> tabOrder = TabOrder;
         int step = backwards ? -1 : 1;
         int nextIndex = currentIndex;
-        for (int remaining = tabOrder.Count; remaining > 0; remaining--)
+        for (int remaining = tabOrder.Count - 1; remaining > 0; remaining--)
         {
             // Add the count so Shift+Tab from the first field wraps to the last.
             nextIndex = (nextIndex + step + tabOrder.Count) % tabOrder.Count;
@@ -132,6 +136,9 @@ internal sealed class EditorFieldNavigation
             destination.BringIntoView();
             return;
         }
+
+        // Refocusing the only enabled field would skip focus-loss formatting and plot expansion.
+        focusTarget.Focus();
     }
 
     private void ClaimFocus(TextBox field)

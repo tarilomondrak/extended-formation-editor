@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Added:** Press Enter to finish editing a station coordinate or generator setting without issuing orders.
+- **Fixed:** Tab and Shift+Tab now leave the only editable numeric field, so the plot can expand after changing Line Ahead or Line Abreast spacing.
+- **Fixed:** Leaving an editor field with Tab or Enter no longer toggles the map or takes a screenshot.
+
 ## 1.2.0 - 2026-12-28
 
 - **Added:** Use Generate to arrange editable followers in Line Ahead, Line Abreast, Echelon, Vic, Circle or Arc formations.

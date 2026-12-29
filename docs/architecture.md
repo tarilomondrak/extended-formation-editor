@@ -155,12 +155,21 @@ not editable. Locking a row cancels active interaction but preserves its pending
 
 [EditorFieldNavigation](../src/UI/EditorFieldNavigation.cs) sets `InputHandler.typingActive` and
 `typingElement` while editing text. It only clears those flags if the field still owns them.
-The live window registers its editable name separately. Enter or Tab leaves the name field
-without adding it to either numeric navigation cycle.
+The live window registers its editable name separately, outside both numeric navigation cycles.
+Noesis delivers Enter to the focused text box while typing. The handler moves focus out of
+that field, leaving numeric formatting and plot expansion to the usual focus-loss handlers.
 `MainGameView` consumes Tab before child controls receive it, so `FormationEditor` polls Unity
-keyboard input and forwards Tab and Shift+Tab to `EditorFieldNavigation`. It skips disabled
-fields and wraps within the visible tab's numeric fields. Registered text boxes use the
+keyboard input and forwards Tab and Shift+Tab to `EditorFieldNavigation`. Both directions
+wrap within the visible tab, skipping disabled fields and the current field. If no other
+numeric field is enabled, or the name has focus, Tab leaves the field. Registered text boxes use the
 selector's cyan tint at full brush opacity instead of the native selection opacity multiplier.
+
+Before moving focus, the live editor temporarily claims the physical Tab, Return or keypad
+Enter press through `InputHandler.ToolClaimsKey`. Handling the Noesis event alone is not
+enough: Sea Power polls Unity after the field can already have released typing ownership.
+[EditorKeyClaims](../src/Live/EditorKeyClaims.cs) forwards existing claims and restores the
+prior callback after release or window teardown only if its own callback is still installed.
+
 `StationPanel` tracks selection separately from which bearing field is being edited.
 Only releasing a station field clears selection on focus loss. Moving between generator
 fields leaves the selected marker and guides visible. The leader and locked followers do

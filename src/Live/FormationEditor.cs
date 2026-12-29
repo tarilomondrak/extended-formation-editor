@@ -21,6 +21,7 @@ internal sealed class FormationEditor
 
     private readonly ManualLogSource log;
     private readonly StationSnapping snapping = new();
+    private readonly EditorKeyClaims keyClaims = new();
     private EditorWindow window;
     private UnitFormation menuFormation;
     private LiveFormationSession session;
@@ -38,6 +39,7 @@ internal sealed class FormationEditor
     {
         try
         {
+            keyClaims.Update();
             if (window != null && !window.HostIsLoaded)
             {
                 DetachWindow();
@@ -58,7 +60,7 @@ internal sealed class FormationEditor
     private void HandleTabNavigation()
     {
         // MainGameView consumes Tab during PreviewKeyDown, before Noesis fields see it.
-        if (window.Panel.Navigation.FocusedField == null || !Input.GetKeyDown(KeyCode.Tab))
+        if (!IsEditingText || !Input.GetKeyDown(KeyCode.Tab))
         {
             return;
         }
@@ -70,6 +72,7 @@ internal sealed class FormationEditor
         }
 
         bool backwards = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+        keyClaims.Claim(KeyCode.Tab);
         window.Panel.Navigation.MoveFieldFocus(backwards);
     }
 
@@ -121,6 +124,7 @@ internal sealed class FormationEditor
         var plot = new FormationPlot(host, snapping, CanZoomWithWheel);
         window = new EditorWindow(host, plot);
 
+        window.Panel.Navigation.EnterConsumed += keyClaims.ClaimEnter;
         window.Closed += DetachWindow;
         window.CommandFailed += OnCommandError;
         window.ReferenceRequested += ChangeBearingReference;
@@ -196,6 +200,8 @@ internal sealed class FormationEditor
         }
 
         // Disconnect commands before releasing capture or focus can trigger Noesis events.
+        previous.Panel.Navigation.EnterConsumed -= keyClaims.ClaimEnter;
+        keyClaims.Clear();
         previous.Closed -= DetachWindow;
         previous.CommandFailed -= OnCommandError;
         previous.ReferenceRequested -= ChangeBearingReference;
