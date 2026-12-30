@@ -42,6 +42,7 @@ internal sealed class FormationPlot
     internal Grid Root { get; } = new();
     internal event Action<EditableStation> StationSelected;
     internal event Action SelectionCleared;
+    internal event Action StationDropped;
 
     internal FormationPlot(FrameworkElement resources, StationSnapping snapping,
         Func<bool> canZoomWithWheel)
@@ -147,6 +148,7 @@ internal sealed class FormationPlot
         if (station.TrySetTarget(target.bearingDegrees, target.rangeNm))
         {
             StationSelected?.Invoke(station);
+            StationDropped?.Invoke();
         }
     }
 

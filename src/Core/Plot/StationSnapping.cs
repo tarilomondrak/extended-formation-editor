@@ -18,6 +18,14 @@ internal sealed class StationSnapping
     internal int BearingStepDegrees { get; set; } = 30;
     internal double RangeStepNm { get; set; } = 1;
 
+    /// <summary>Start another plot with the same settings but independent zoom adjustments.</summary>
+    internal StationSnapping Copy() => new()
+    {
+        Enabled = Enabled,
+        BearingStepDegrees = BearingStepDegrees,
+        RangeStepNm = RangeStepNm
+    };
+
     /// <summary>Keep two distinct non-zero drag targets available while snapping.</summary>
     internal double MinimumPlotRadiusNm => Enabled ? MinimumRangeSteps * RangeStepNm : 0;
 

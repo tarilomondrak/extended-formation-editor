@@ -130,10 +130,24 @@ formation, edit the name beside the bearing reference. Renaming alone leaves way
 Only **Apply** issues orders. **Revert** discards all pending edits and reloads current assignments;
 it cannot undo orders already issued. Both actions refit the plot.
 
+## Campaign deployment (v1.3.0 development builds)
+
+Open **Formation** beside a task force. The leader is locked and bearings are relative to
+its bow. Only the newest formation window is editable. Reopen an older window to edit it
+or to refresh the planned heading after moving the leader or waypoint.
+
+New campaign windows inherit the last editable window's **Snap** setting and bearing and
+range steps until game exit. Already open windows and the live editor keep their own settings.
+
+**Completed changes save automatically.** Press Enter or leave a numeric field, drop a
+marker, select a pattern or change a generator option. There is no Apply or Revert button.
+Closing the window does not undo submitted changes. Sea Power handles deployment updates,
+which can reset individual follower placements in the group.
+
 ## Limitations
 
-- The editor supports live surface formations, not campaign deployment, mission authoring or
-  aircraft formations.
+- The v1.2.0 release supports live surface formations, not campaign deployment, mission
+  authoring or aircraft formations.
 - The leader and unsupported stations are locked. Ships on independent orders lock until they
   return to formation. If an edited ship locks, its draft is retained, but you must wait for it
   to unlock or **Revert** before applying. Locked followers or vacant stations block mode changes.

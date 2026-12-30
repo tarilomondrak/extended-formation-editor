@@ -28,6 +28,22 @@ internal static class Polar
         return (degrees % 360 + 360) % 360;
     }
 
+    /// <summary>Scale nautical mile offsets to stored units without changing their frame.</summary>
+    internal static (float x, float z) FromNauticalMiles(double xNm, double zNm)
+    {
+        return ((float)(xNm * UnityUnitsPerNauticalMile), (float)(zNm * UnityUnitsPerNauticalMile));
+    }
+
+    /// <summary>Project an unrounded bow target directly into Sea Power's NM offsets.</summary>
+    internal static (float starboardNm, float aheadNm) BowOffsetNm(
+        double bearingDegrees, double rangeNm)
+    {
+        // Avoid a second float rounding through world units, especially at the 200 NM limit.
+        double radians = Wrap(bearingDegrees) * RadiansPerDegree;
+
+        return ((float)(rangeNm * Math.Sin(radians)), (float)(rangeNm * Math.Cos(radians)));
+    }
+
     /// <summary>Returns the horizontal distance from the leader in nautical miles.</summary>
     public static double RangeNm(double x, double z)
     {

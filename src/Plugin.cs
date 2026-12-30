@@ -1,4 +1,6 @@
 using System;
+using ExtendedFormationEditor.Campaign;
+using ExtendedFormationEditor.Campaign.Patches;
 using ExtendedFormationEditor.Live;
 using ExtendedFormationEditor.Live.Patches;
 using BepInEx;
@@ -19,6 +21,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     private readonly Harmony harmony = new(PluginId);
     private FormationEditor editor;
+    private CampaignEditor campaign;
 
     private void Awake()
     {
@@ -36,6 +39,21 @@ public sealed class Plugin : BaseUnityPlugin
         }
 
         InstallZoomGuard();
+        InstallCampaignEditor();
+    }
+
+    private void InstallCampaignEditor()
+    {
+        try
+        {
+            campaign = new CampaignEditor(Logger);
+            harmony.PatchAll(typeof(CampaignFormationView));
+            CampaignFormationView.Open = campaign.Open;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning($"Campaign formation editor unavailable: {exception}");
+        }
     }
 
     private void InstallZoomGuard()
@@ -62,16 +80,19 @@ public sealed class Plugin : BaseUnityPlugin
     private void Update()
     {
         editor?.Update();
+        campaign?.Update();
     }
 
     private void OnDestroy()
     {
         RemovePatches();
         editor?.Close();
+        campaign?.CloseAll();
     }
 
     private void RemovePatches()
     {
+        CampaignFormationView.Open = null;
         EditorZoomInput.Editor = null;
         FormationMenus.ClearCallbacks();
 

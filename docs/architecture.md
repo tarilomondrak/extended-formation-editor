@@ -5,7 +5,7 @@ running battle. It owns the editing session and previews. Sea Power owns the for
 station assignments, navigation and saved game. **Apply is the only path from an editor
 draft to a live order.**
 
-This guide describes the live editor during v1.3.0 development and its integration with
+This guide describes the live and campaign editors during v1.3.0 development on
 Sea Power build `27444012` (3D globe). See the [README](../README.md) for compatibility
 and build instructions.
 
@@ -20,13 +20,109 @@ Directories under `src/` match namespaces under `ExtendedFormationEditor`.
   `UI.Generators` and `UI.Plot` contain the controls for each part of the editor.
 - [Live](../src/Live/) owns the live session, validation and station orders. `Live.Patches`
   contains the menu and camera hooks. `Live.UI` hosts the window, header and footer.
+- [Campaign](../src/Campaign/) reads the temporary deployment group. `Campaign.Patches`
+  hooks the dedicated formation view and `Campaign.UI` hosts the deployment editor.
 
 Shared controls look up brushes and templates through a Noesis `FrameworkElement` supplied
 by the host. Rows and markers use `Core.Editing.EditableStation` without accessing live ships.
 `Core.Editing.FormationSession` owns local editing state and layout assignment.
 `LiveFormationSession` loads live stations and validates them around each generation request.
 
+## Campaign deployment editor
+
+### Sea Power integration points
+
+The campaign editor adds one Harmony patch and reads one private field. The other
+entries below are native APIs or data conventions, not additional patches.
+
+| Sea Power dependency | What to verify after a game update | Mod code |
+| --- | --- | --- |
+| `LinearCampaignMapViewModel.OpenStandardTaskForceFormationCommand` and `OpenTaskForceFormationCommand` | Both still use `BuildTaskForceFormationEditor`. The standard row passes a force; the footer uses the selected force. The mission command builds a deployment snapshot. | [View hook](../src/Campaign/Patches/CampaignFormationView.cs) |
+| `LinearCampaignTaskForceFormationView` | The constructor postfix registers `Loaded`. The view still has a `StackPanel` as its original content and inherits the formation model. | [CampaignEditor](../src/Campaign/CampaignEditor.cs) |
+| `LinearCampaignTaskForceFormationViewModel` | `Heading` supplies the initial value and subsequent turns. `GroupOfUnits.Units` and `FormationStations` agree on order, first ship and `Unit.LinearCampaignTag` identities. | [CampaignStations](../src/Campaign/CampaignStations.cs) |
+| `LinearCampaignView.Instance.DataContext` and `LinearCampaignMapViewModel._taskForceFormationWindow` | The map still tracks the model subscribed to `FormationEdited`. The private field is read, never written. | [CampaignFormationSession](../src/Campaign/CampaignFormationSession.cs) |
+| `Unit.SOP._variants` and `Unit.VariantAndName` | Vessel keys are `Variant{VariantId}` for positive IDs and `Default` otherwise. Campaign `ShortName` contains the type abbreviation, not the ship name. | [CampaignStations](../src/Campaign/CampaignStations.cs) |
+| `Utils.StationOffset` and `Utils.StationPosition` | The heading-aware overloads convert between geographic positions and starboard/ahead NM, not plot pixels or Unity units. | [Read](../src/Campaign/CampaignStations.cs) / [write](../src/Campaign/CampaignFormationSave.cs) |
+| `LinearCampaignTaskForceFormationViewModel.NotifyFormationEdited()` | The map's `TaskForceFormationWindow_FormationEdited` handler still saves the tracked group and rebuilds the deployment preview. | [CampaignFormationSave](../src/Campaign/CampaignFormationSave.cs) |
+
+### Window and labels
+
+Sea Power selects the target and owns the window. `CampaignEditor` swaps only its inner
+content for [CampaignEditorContent](../src/Campaign/UI/CampaignEditorContent.cs). It restores
+the original on unload, context change, model disposal or plugin shutdown only if it still
+owns the content. Unsupported models, inconsistent roster identities and construction
+failures leave native editing available.
+
+The station list uses `VariantAndName.UnitName`. The plot uses `VariantInfo.ShortName`,
+falling back to the full station name. The class line uses `VariantInfo.ClassName`, then
+`Unit.SOP.ClassName`, and is omitted if neither is available. These labels are never used
+for ownership or saving.
+
+`CampaignStations` checks station order against the group's units and uses the first unit
+as leader. As in the game's save handler, `Utils.StationOffset` subtracts planned heading
+and gives starboard/ahead offsets in NM. `Polar.FromNauticalMiles` scales these once into
+world units. Both reference frames are bow-relative. The native heading subscription turns
+the north-up plot's markers without resampling or rotating the stored offsets again.
+Moving the leader or its waypoint on the deployment map does not always update the open
+model. Reopen the editor to refresh the heading. The editor keeps a fixed 960 × 420
+content area inside the native scroll viewer rather than replacing the window template.
+
+### Ownership and automatic saving
+
+`CampaignFormationSession` reads `_taskForceFormationWindow` via Harmony reflection because
+Sea Power moves its save subscription to the newest model, regardless of keyboard focus.
+Only that model can start editing. A missing field leaves the editor read-only. While
+active, the editor checks map, mission, model, unit order and campaign IDs each frame and
+around generation. Losing ownership permanently locks that window, cancels drags and
+unbinds generation. Closing a newer window never reactivates an older one.
+
+`CampaignEditor` retains only the last editable plot's `StationSnapping` preferences after
+close. Each new plot receives a copy so zoom adjustments in older windows cannot change
+another plot's range step. The live editor owns separate preferences.
+
+Each window has separate drafts, plot and controls. The leader stays locked. Shared
+`FormationPanel` provides numeric fields and all six generators. The campaign root handles
+routed Tab events; live keyboard polling and camera patches stay in Live. Field focus loss,
+generator completion and successful marker drops freeze the valid bow-relative targets in
+`BowLayoutEdits`. Changes are measured against the last submitted offsets, not formatted
+text. Enter uses focus loss rather than a second submission path. Wait until a later frame
+and mouse release before submitting so a Close click can unload the view and cancel the
+batch. Retiring a window cancels pending work before focus and capture are released.
+
+Before submission, check the selected standard force's ordered ship IDs or, for a mission
+formation, the deployed leader and ordered formation members. Fail closed if they cannot
+be verified. `CampaignFormationSave` takes changed bow targets projected directly in NM and calls
+`Utils.StationPosition` at one planned heading. Stage every position before changing any
+follower. Set the temporary group's type to `Loose` without changing spacing: assigning
+`SelectedFormationType` instead would also notify the map. Call `NotifyFormationEdited`
+once. The map merges ship IDs, may clear individual follower deployment overrides, saves
+and rebuilds the preview. Neither campaign files nor live orders are touched directly.
+
+The native notification returns void. A normal return advances the local baseline, not a
+verified disk acknowledgement. On an exception, lock the session and do not retry. The
+standalone tests cover draft and batch semantics, not native callbacks or persistence.
+
 ## Component map
+
+### Campaign editor
+
+```mermaid
+flowchart TD
+    Plugin --> CampaignFormationView
+    CampaignFormationView -->|Loaded| CampaignEditor
+    CampaignEditor --> CampaignEditorContent
+    CampaignEditorContent --> FormationPanel
+    CampaignEditorContent --> FormationPlot
+    CampaignEditorContent -->|Completed edit| CampaignFormationSession
+    CampaignEditor -->|Check ownership and submit pending changes| CampaignFormationSession
+    CampaignFormationSession --> CampaignStations
+    CampaignFormationSession --> FormationSession
+    CampaignFormationSession --> BowLayoutEdits
+    BowLayoutEdits -->|Write callback| CampaignFormationSave
+    CampaignFormationSave -->|NotifyFormationEdited| LinearCampaignTaskForceFormationViewModel
+```
+
+### Live editor
 
 ```mermaid
 flowchart TD
@@ -354,3 +450,10 @@ Check the two menu signatures and item structure, Noesis window resources, input
 station eligibility, coordinate conventions and waypoint behaviour against the new build.
 The [standalone tests](../tests/) cover domain logic, not the native UI or navigation. Verify
 both menu paths and the effect of Apply in a live mission before claiming compatibility.
+
+For campaign compatibility, check the [integration points](#sea-power-integration-points)
+against the new build. Use a disposable campaign to verify both commands where available,
+ship names and classes, and a non-north heading. Open two forces and confirm only the newest
+window can edit. Check one notification per changed layout and none on invalid input or
+closing an unfinished field. Reload the campaign and start the mission to verify positions;
+a successful callback alone does not establish persistence.

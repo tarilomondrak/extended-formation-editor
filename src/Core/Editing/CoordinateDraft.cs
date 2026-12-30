@@ -8,12 +8,13 @@ namespace ExtendedFormationEditor.Core.Editing;
 /// </summary>
 internal sealed class CoordinateDraft
 {
-    private readonly float originalX;
-    private readonly float originalZ;
+    private float originalX;
+    private float originalZ;
     private readonly BearingReference reference;
     private string initialBearing;
-    private readonly string initialRange;
+    private string initialRange;
 
+    private (double bearingDegrees, double rangeNm)? acceptedBowCoordinates;
     private double? preciseBearingDegrees;
     private double? preciseRangeNm;
     private string bearingText;
@@ -56,6 +57,23 @@ internal sealed class CoordinateDraft
         initialRange = Polar.FormatRange(Polar.RangeNm(originalX, originalZ));
         BearingText = initialBearing;
         RangeText = initialRange;
+    }
+
+    /// <summary>Rebase a completed campaign edit without replacing text under the caret.</summary>
+    internal void AcceptBowTarget(BowStationChange change)
+    {
+        // A subsequent edit can already be in progress when the queued batch is acknowledged.
+        if (!TryGetTarget(0, out var current) || current != change.Position)
+        {
+            return;
+        }
+
+        acceptedBowCoordinates = change.Coordinates;
+        (originalX, originalZ) = change.Position;
+        initialBearing = bearingText;
+        initialRange = rangeText;
+        preciseBearingDegrees = null;
+        preciseRangeNm = null;
     }
 
     /// <summary>Set both coordinates at full precision or leave the draft unchanged.</summary>
@@ -186,6 +204,14 @@ internal sealed class CoordinateDraft
         if (bearingDegrees.HasValue && !rangeNm.HasValue && !CanKeepOriginalRange())
         {
             return false;
+        }
+
+        // A subsequent single-field edit must retain the other submitted coordinate,
+        // not a value reconstructed from the rounded label or the plot's float vector.
+        if (acceptedBowCoordinates.HasValue)
+        {
+            bearingDegrees ??= acceptedBowCoordinates.Value.bearingDegrees;
+            rangeNm ??= acceptedBowCoordinates.Value.rangeNm;
         }
 
         target = Polar.CalculateEditedPosition(

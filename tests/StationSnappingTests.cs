@@ -21,6 +21,27 @@ internal sealed class StationSnappingTests
         Assert.That(target, Is.EqualTo(free));
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void CopiedPreferencesKeepBothStepsWithoutLinkingPlots(bool enabled)
+    {
+        var previous = new StationSnapping
+        {
+            Enabled = enabled,
+            BearingStepDegrees = 15,
+            RangeStepNm = 0.5
+        };
+
+        var current = previous.Copy();
+        previous.Enabled = !enabled;
+        previous.BearingStepDegrees = 90;
+        previous.RangeStepNm = 5;
+
+        Assert.That(current.Enabled, Is.EqualTo(enabled));
+        Assert.That(current.BearingStepDegrees, Is.EqualTo(15));
+        Assert.That(current.RangeStepNm, Is.EqualTo(0.5));
+    }
+
     [TestCase(32, 2.12, 30, 2)]
     [TestCase(32.5, 2.25, 35, 2.5)]
     [TestCase(357.5, 2.75, 0, 3)]

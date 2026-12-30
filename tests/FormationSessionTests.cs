@@ -66,6 +66,40 @@ internal sealed class FormationSessionTests
     }
 
     [Test]
+    public void LockingAnOlderPreviewRejectsLateEditsWithoutChangingTheNewPreview()
+    {
+        var older = BowPreview();
+        var current = BowPreview();
+        var participants = new[] { older.Stations[1], older.Stations[2] };
+        participants[0].TrySetTarget(90, 2);
+        foreach (var station in older.Stations)
+        {
+            station.SetEditable(false);
+        }
+
+        Assert.That(older.TrySetLayout(participants, TwoTargets(), out _), Is.False);
+        Assert.That(participants[0].TrySetTarget(45, 4), Is.False);
+        Assert.That(current.HasStationChanges, Is.False);
+        Assert.That(current.Stations[1].TrySetTarget(180, 3), Is.True);
+        Assert.That(participants[0].Preview.Coordinates, Is.EqualTo((90d, 2d)));
+        Assert.That(current.Stations[1].Preview.Coordinates, Is.EqualTo((180d, 3d)));
+    }
+
+    private static FormationSession BowPreview()
+    {
+        var stations = new List<EditableStation>();
+        foreach (string name in new[] { "Leader", "First", "Second" })
+        {
+            var station = new EditableStation(name, name, null, name == "Leader",
+                Polar.FromNauticalMiles(0, 1), RelativeToBow, RelativeToBow, 275);
+            station.SetEditable(true);
+            stations.Add(station);
+        }
+
+        return new FormationSession(stations, RelativeToBow, 275);
+    }
+
+    [Test]
     public void ChangedParticipantsRejectLayoutEvenWhenCountIsUnchanged()
     {
         var first = Station("First");

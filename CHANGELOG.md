@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Added:** Edit campaign formations with draggable stations, bow-relative coordinates and all six generators. Completed changes save automatically through Sea Power. Only the newest formation window is editable.
+- **Added:** New campaign formation windows remember the last snapping settings until game exit, independently of the live editor.
+- **Fixed:** Campaign plot markers show ship names instead of type abbreviations such as DDG or FF. The station list now shows each ship’s class when available.
+- **Fixed:** The campaign preview now uses the same divider between the plot and station list as the live editor.
 - **Added:** Press Enter to finish editing a station coordinate or generator setting without issuing orders.
 - **Fixed:** Tab and Shift+Tab now leave the only editable numeric field, so the plot can expand after changing Line Ahead or Line Abreast spacing.
 - **Fixed:** Leaving an editor field with Tab or Enter no longer toggles the map or takes a screenshot.

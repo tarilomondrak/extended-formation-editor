@@ -62,6 +62,9 @@ Use file-scoped namespaces matching the directory structure:
 | `src/Live/` | `ExtendedFormationEditor.Live` | Live session, validation and station orders |
 | `src/Live/Patches/` | `ExtendedFormationEditor.Live.Patches` | Menu and camera Harmony patches |
 | `src/Live/UI/` | `ExtendedFormationEditor.Live.UI` | Live window, header and footer |
+| `src/Campaign/` | `ExtendedFormationEditor.Campaign` | Campaign ownership and completed edits |
+| `src/Campaign/Patches/` | `ExtendedFormationEditor.Campaign.Patches` | Deployment view hook |
+| `src/Campaign/UI/` | `ExtendedFormationEditor.Campaign.UI` | Campaign window content |
 | `tests/` | `ExtendedFormationEditor.Tests` | Standalone NUnit tests |
 
 Both projects compile `src/Core/` directly. Keep it independent of Unity, Noesis, Sea Power,
@@ -72,7 +75,10 @@ Harmony and BepInEx. Preserve single-DLL deployment and avoid a hard dependency 
 - Keep Harmony patches narrow and reversible. Leave native menu commands alone when the
   target or menu structure is unsupported. Never infer the target from map selection.
 - Keep previews local. Revalidate the formation, leader and affected stations before issuing
-  orders. Only Apply may write changes to the game.
+  orders. Only Apply may issue live orders or rename a live formation.
+- Only completed, valid, changed campaign edits may update the native deployment model.
+  Revalidate ownership and roster before writing. Notify Sea Power once per batch; never
+  write campaign save files directly or save from preview, refresh or teardown callbacks.
 - Keep live station orders separate from mission editing. Leave navigation, collision
   avoidance and save handling to Sea Power.
 - Keep snapping in drag calculations, not numeric input or shared game methods. Preserve

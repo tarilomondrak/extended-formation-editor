@@ -5,6 +5,24 @@ namespace ExtendedFormationEditor.Tests;
 
 internal sealed class PolarTests
 {
+    [TestCase(0, 0, 0, 0)]
+    [TestCase(0, 1.5, 0, 1.5)]
+    [TestCase(-3, 4, 323.130102, 5)]
+    [TestCase(0.001, -0.001, 135, 0.001414214)]
+    [TestCase(200, 0, 90, 200)]
+    public void NauticalMileOffsetsPreserveDirectionAndRange(
+        double xNm, double zNm, double bearingDegrees, double rangeNm)
+    {
+        var (x, z) = Polar.FromNauticalMiles(xNm, zNm);
+        var offset = Polar.BowOffsetNm(bearingDegrees, rangeNm);
+
+        Assert.That(offset.starboardNm, Is.EqualTo(xNm).Within(0.00001));
+        Assert.That(offset.aheadNm, Is.EqualTo(zNm).Within(0.00001));
+
+        Assert.That(Polar.RangeNm(x, z), Is.EqualTo(rangeNm).Within(0.00001));
+        Assert.That(Polar.BearingDegrees(x, z, 0), Is.EqualTo(bearingDegrees).Within(0.00001));
+    }
+
     [TestCase(44.49, "044")]
     [TestCase(44.5, "045")]
     [TestCase(359.6, "000")]
