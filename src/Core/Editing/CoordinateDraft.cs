@@ -135,7 +135,7 @@ internal sealed class CoordinateDraft
 
     private bool MatchesDisplayedRange()
     {
-        // 0.0 can be a rounded display value, even though it is not a valid new range.
+        // A tiny positive range can display as 0.00, even though zero is invalid input.
         return Polar.TryParseDecimal(RangeText, out double rangeNm) &&
             Polar.TryParseDecimal(initialRange, out double displayed) && rangeNm == displayed;
     }

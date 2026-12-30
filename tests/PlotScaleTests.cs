@@ -7,7 +7,11 @@ namespace ExtendedFormationEditor.Tests;
 
 internal sealed class PlotScaleTests
 {
-    [TestCase(0.001, 0.5)]
+    [TestCase(0.001, 0.1)]
+    [TestCase(0.08, 0.1)]
+    [TestCase(0.0801, 0.2)]
+    [TestCase(0.16, 0.2)]
+    [TestCase(0.1601, 0.5)]
     [TestCase(0.4, 0.5)]
     [TestCase(0.5, 1)]
     [TestCase(0.5001, 1)]
@@ -72,6 +76,8 @@ internal sealed class PlotScaleTests
         }
     }
 
+    [TestCase(0.1, 0.2)]
+    [TestCase(0.2, 0.5)]
     [TestCase(0.5, 1)]
     [TestCase(1, 2)]
     [TestCase(2, 5)]
@@ -102,10 +108,10 @@ internal sealed class PlotScaleTests
     [Test]
     public void ManualZoomStopsAtBothLimits()
     {
-        var smallest = PlotScale.Fit(new[] { 0.1 });
+        var smallest = PlotScale.AtLeast(0.1);
         var largest = PlotScale.AtLeast(200);
 
-        Assert.That(smallest.ZoomIn(0).RadiusNm, Is.EqualTo(0.5));
+        Assert.That(smallest.ZoomIn(0).RadiusNm, Is.EqualTo(0.1));
         Assert.That(largest.ZoomOut().RadiusNm, Is.EqualTo(200));
     }
 

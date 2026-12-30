@@ -141,12 +141,13 @@ internal static class Polar
         return signedDegrees.ToString("000.############################", CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Displays nautical miles to the nearest tenth, including trailing zeros.</summary>
+    /// <summary>Show hundredths below 1 NM and tenths from 1 NM onward.</summary>
     public static string FormatRange(double rangeNm)
     {
-        double rounded = Math.Round(rangeNm, 1, MidpointRounding.AwayFromZero);
+        int decimals = rangeNm < 1 ? 2 : 1;
+        double rounded = Math.Round(rangeNm, decimals, MidpointRounding.AwayFromZero);
 
-        return rounded.ToString("0.0", CultureInfo.InvariantCulture);
+        return rounded.ToString(rounded < 1 ? "0.00" : "0.0", CultureInfo.InvariantCulture);
     }
 
     /// <summary>

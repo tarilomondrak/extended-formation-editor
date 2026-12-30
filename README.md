@@ -94,7 +94,8 @@ easier to count.
 - **Select:** Click a dot to highlight the station. On **Stations**, this also focuses its
   bearing field. Clicking a station's numeric field highlights it on the plot. A dashed cyan
   spoke and ring cross at its preview position. The two-line label shows the bearing in the
-  selected reference and the range in NM, even with snapping off.
+  selected reference and the range in NM, even with snapping off. The plot and station
+  list show two decimal places below 1 NM and one decimal place at larger ranges.
   Click empty plot space to clear the selection.
 - **Drag:** Release a marker to update both fields. Movement stops at the outer ring or 200 NM,
   whichever is closer. Dropping on the exact centre cancels the move.
@@ -104,7 +105,8 @@ easier to count.
   partial interval, such as a 5 NM plot with 2 NM snapping. The plot expands if needed to fit
   at least two range steps. Zooming in automatically selects a smaller step when needed,
   down to 0.5 NM on a 1 NM plot. Zooming out keeps that step. Disable snapping to reach
-  the 0.5 NM plot. Settings last until game exit and start at 30° and 1 NM, with snapping off.
+  the 0.5, 0.2 and 0.1 NM plots when all stations fit. Settings last until game exit and
+  start at 30° and 1 NM, with snapping off.
 - **Type:** Enter a bearing from −360° to 360° and a positive range up to 200 NM. Negative
   bearings count counterclockwise: `-30` is `330°`, or 30° to port in bow-relative mode and
   30° west of north in grid mode. The station list and plot show port bearings as negative

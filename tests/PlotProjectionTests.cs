@@ -80,7 +80,7 @@ internal sealed class PlotProjectionTests
     [Test]
     public void SubDisplayPrecisionIsPreservedOnBothAxes()
     {
-        // Both components are in Unity units. This station displays as 000 degrees, 0.0 NM.
+        // Both components are in Unity units. This station displays as 000 degrees, 0.04 NM.
         var offset = plot.StationOffset(0.001, 1, BearingReference.GridNorth, 0);
         const double pixelsPerUnityUnit = 40 / 27.559496;
 

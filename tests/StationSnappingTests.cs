@@ -128,9 +128,9 @@ internal sealed class StationSnappingTests
     public void DisabledSnappingAllowsSmallestPlotWithoutChangingStep()
     {
         var snapping = new StationSnapping { RangeStepNm = 10 };
-        var next = snapping.PlanZoomIn(PlotScale.AtLeast(1), 0.5);
+        var next = snapping.PlanZoomIn(PlotScale.AtLeast(0.2), 0.1);
 
-        Assert.That(next.scale.RadiusNm, Is.EqualTo(0.5));
+        Assert.That(next.scale.RadiusNm, Is.EqualTo(0.1));
         Assert.That(next.rangeStepNm, Is.EqualTo(10));
     }
 

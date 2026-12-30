@@ -56,8 +56,15 @@ internal sealed class PolarTests
     [TestCase(2.0, "2.0")]
     [TestCase(2.74, "2.7")]
     [TestCase(2.75, "2.8")]
-    [TestCase(0.04, "0.0")]
-    public void RangeRoundsToOneDecimalPlace(double rangeNm, string expected)
+    [TestCase(1.05, "1.1")]
+    [TestCase(1, "1.0")]
+    [TestCase(0.995, "1.0")]
+    [TestCase(0.994, "0.99")]
+    [TestCase(0.1, "0.10")]
+    [TestCase(0.045, "0.05")]
+    [TestCase(0.04, "0.04")]
+    [TestCase(0.004, "0.00")]
+    public void RangeShowsHundredthsBelowOneNauticalMile(double rangeNm, string expected)
     {
         Assert.That(Polar.FormatRange(rangeNm), Is.EqualTo(expected));
     }

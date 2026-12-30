@@ -180,7 +180,7 @@ internal sealed class StationDragTests
         draft.TrySetTarget(45.2, 0.036);
         draft.BearingText = "-90";
 
-        Assert.That(draft.RangeText, Is.EqualTo("0.0"));
+        Assert.That(draft.RangeText, Is.EqualTo("0.04"));
         Assert.That(draft.TryGetTarget(-40, out var target), Is.True);
         Assert.That(target, Is.EqualTo(Polar.Position(270, 0.036, 0)));
     }

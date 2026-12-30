@@ -66,7 +66,7 @@ internal sealed class StationPrecisionTests
     [Test]
     public void FullTurnAndReformattedDisplayZeroPreserveShortNorthboundOffset()
     {
-        var original = Polar.Position(359.8, 0.04, 0);
+        var original = Polar.Position(359.8, 0.004, 0);
         var draft = new CoordinateDraft(original.x, original.z, 0)
         {
             BearingText = "360",

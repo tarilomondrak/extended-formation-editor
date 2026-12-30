@@ -59,7 +59,7 @@ internal sealed class CoordinateBatchTests
 
         grid.FollowHeading(30);
         Assert.That(grid.BearingText, Is.EqualTo("000"));
-        Assert.That(grid.RangeText, Is.EqualTo("0.0"));
+        Assert.That(grid.RangeText, Is.EqualTo("0.00"));
         Assert.That(grid.TryGetTarget(30, out _, out var gridCoordinates), Is.True);
         Assert.That(gridCoordinates, Is.EqualTo((0.125, 0.001)));
         Assert.That(bow.BearingText, Is.EqualTo("-090"));

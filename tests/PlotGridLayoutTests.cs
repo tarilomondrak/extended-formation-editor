@@ -85,14 +85,18 @@ internal sealed class PlotGridLayoutTests
         }
     }
 
-    [Test]
-    public void DisabledSnappingUsesDefaultSpacingRegardlessOfPreferences()
+    [TestCase(0.1, 0.02)]
+    [TestCase(0.2, 0.04)]
+    [TestCase(5, 1)]
+    public void DisabledSnappingUsesDefaultSpacingRegardlessOfPreferences(
+        double radiusNm, double intervalNm)
     {
         var snapping = new StationSnapping { RangeStepNm = 0.5, BearingStepDegrees = 90 };
-        var grid = new PlotGridLayout(PlotScale.Default, snapping, BearingReference.GridNorth);
+        var scale = PlotScale.AtLeast(radiusNm);
+        var grid = new PlotGridLayout(scale, snapping, BearingReference.GridNorth);
 
         Assert.That(grid.RingCount, Is.EqualTo(5));
-        Assert.That(grid.RingIntervalNm, Is.EqualTo(1));
+        Assert.That(grid.RingIntervalNm, Is.EqualTo(intervalNm));
         Assert.That(grid.SpokeIntervalDegrees, Is.EqualTo(30));
         Assert.That(grid.IsRingDashed(4), Is.False);
         Assert.That(grid.IsPrincipalSpoke(3), Is.True);

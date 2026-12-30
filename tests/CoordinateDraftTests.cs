@@ -134,12 +134,12 @@ internal sealed class CoordinateDraftTests
     [Test]
     public void BearingEditPreservesPositiveRangeDisplayedAsZero()
     {
-        var draft = CreateDraft(90, 0.04);
+        var draft = CreateDraft(90, 0.004);
         draft.BearingText = "180";
 
-        Assert.That(draft.RangeText, Is.EqualTo("0.0"));
+        Assert.That(draft.RangeText, Is.EqualTo("0.00"));
         Assert.That(draft.TryGetTarget(0, out var target), Is.True);
-        Assert.That(Polar.RangeNm(target.x, target.z), Is.EqualTo(0.04).Within(1e-6));
+        Assert.That(Polar.RangeNm(target.x, target.z), Is.EqualTo(0.004).Within(1e-6));
     }
 
     [TestCase("0")]

@@ -90,12 +90,11 @@ internal sealed class PlotScale
         return new PlotScale(RadiiNm().First(radius => Fits(minimumRadiusNm, radius)));
     }
 
-    /// <summary>Unbounded 0.5, 1, 2, 5… NM sequence shared by zoom levels and grid spacing.</summary>
+    /// <summary>Zoom levels and grid intervals follow the 1–2–5 sequence from 0.1 NM.</summary>
     // Existing game assignments may extend beyond the editor's 200 NM input limit.
     internal static IEnumerable<double> RadiiNm()
     {
-        yield return 0.5;
-        for (double decadeNm = 1; ; decadeNm *= 10)
+        for (double decadeNm = 0.1; ; decadeNm *= 10)
         {
             yield return decadeNm;
             yield return 2 * decadeNm;

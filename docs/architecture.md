@@ -287,7 +287,7 @@ keyboard focus. Noesis still receives the sign. Regular minus, keypad plus, whee
 FOV damping and reset handling are unchanged. If the expected key read is absent at startup,
 the plugin logs a warning and leaves the camera method unchanged. The editor remains usable.
 
-[PlotScale](../src/Core/Plot/PlotScale.cs) uses the same 0.5, 1, 2, 5, 10, 20… NM sequence for
+[PlotScale](../src/Core/Plot/PlotScale.cs) uses the same 0.1, 0.2, 0.5, 1, 2, 5… NM sequence for
 fitting and manual steps. Automatic fitting and expansion for off-plot edits keep stations
 within 80% of the radius, independent of the visible ring count. Apply and Revert refit the
 reloaded assignments. Manual zoom allows the farthest preview, including locked stations,
