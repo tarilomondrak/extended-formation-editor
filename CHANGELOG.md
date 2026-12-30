@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.0 - 2026-12-30
+
 - **Added:** Integrated the Extended Formation Editor with the Task Force Mode campaign so you can use it during mission preparations.
 - **Added:** Extra zoom levels down to 0.1 NM to help with smaller formations.
 - **Changed:** Improved the behavior of keyboard controls like Tab and Enter when using the numeric fields.

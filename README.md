@@ -64,14 +64,14 @@ During battle, choose the bearing reference first. Campaign formations always us
 Open **Generate** and click a pattern to place editable followers in station-list order.
 The leader, locked ships and vacant stations are skipped.
 
-| Pattern | How to arrange the ships |
-| --- | --- |
-| **Line Ahead** | Put the leader first or last and set the distance between ships. |
-| **Line Abreast** | Put the leader in the centre or at either end. With a central leader, choose which side gets the first follower. |
-| **Echelon** | Choose port or starboard. Set the angle aft from abreast, from 0° (abreast) to 90° (astern). |
-| **Vic** | Alternate followers between two wings. Choose leader first or last, the first side and an angle from 0° to less than 90°. |
-| **Circle** | Space followers evenly around the leader. Choose the radius, starting bearing and direction. |
-| **Arc** | Choose the radius, centre bearing, direction and total width (greater than 0° and less than 360°). One follower sits on the centre bearing. |
+| Pattern          | How to arrange the ships                                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Line Ahead**   | Put the leader first or last and set the distance between ships.                                                                            |
+| **Line Abreast** | Put the leader in the centre or at either end. With a central leader, choose which side gets the first follower.                            |
+| **Echelon**      | Choose port or starboard. Set the angle aft from abreast, from 0° (abreast) to 90° (astern).                                                |
+| **Vic**          | Alternate followers between two wings. Choose leader first or last, the first side and an angle from 0° to less than 90°.                   |
+| **Circle**       | Space followers evenly around the leader. Choose the radius, starting bearing and direction.                                                |
+| **Arc**          | Choose the radius, centre bearing, direction and total width (greater than 0° and less than 360°). One follower sits on the centre bearing. |
 
 Spacing is measured along each line or wing. Bearings use the selected reference: 000° is
 straight ahead in **Relative to bow** or north in **True / grid north**. Snapping only affects
@@ -170,13 +170,14 @@ Tested with Sea Power `0.9.3-261216b` (Steam build `27444012`, 3D globe), R.A.T.
 
 ## Roadmap
 
-| Version    | Status   | Focus                                                        |
-| ---------- | -------- | ------------------------------------------------------------ |
-| **v1.0.0** | Released | Initial Steam Workshop release for live surface formations.  |
-| **v1.1.0** | Released | Plot zoom, snapping-aware grid and live station highlights.   |
-| **v1.2.0** | Released | Six configurable formation patterns with live previews.      |
-| **v1.3.0** | Upcoming | Edit surface formations on the campaign deployment screen.   |
-| Later      | Planned  | Support the standalone mission editor.                       |
+| Version    | Status   | Focus                                                       |
+| ---------- | -------- | ----------------------------------------------------------- |
+| **v1.0.0** | Released | Initial Steam Workshop release for live surface formations. |
+| **v1.1.0** | Released | Plot zoom, snapping-aware grid and live station highlights. |
+| **v1.2.0** | Released | Six configurable formation patterns with live previews.     |
+| **v1.3.0** | Released | Edit surface formations on the campaign deployment screen.  |
+| **v1.4.0** | Planned  | Configurable defaults for some of the options.              |
+| Later      | Planned  | Support the standalone mission editor.                      |
 
 ## Building from source
 
