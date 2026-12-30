@@ -1,5 +1,11 @@
 Extended Formation Editor replaces Sea Power's built-in [b]Formation Editor[/b] window for surface formations. I created this mod because of some frustrations I had with the in-game editor, especially when it came to creating formations with even spacing and symmetrical formations.
 
+You can use the editor in two places:
+[list]
+[*][b]During a battle[/b] – Right-click a formation to open the editor, preview your changes, then click [b]Apply[/b] to issue orders or [b]Revert[/b] to discard them.
+[*][b]During campaign deployment[/b] – Click [b]Formation[/b] beside a task force to open the editor. Sea Power saves completed changes automatically.
+[/list]
+
 [h2]Main features[/h2]
 [b]Formation generators[/b]
 [list]
@@ -36,7 +42,6 @@ Choose [b]Relative to bow[/b] to rotate the formation and bearing spokes with th
 [*]Open the [b]Generate[/b] tab and click one of the six formation buttons.
 [*]Adjust the settings to your liking. For example, choose [b]Circle[/b] and set the radius to 5 NM to place your escorts 5 NM from the leader.
 [*]Drag individual ships on the plot or switch to [b]Stations[/b] to adjust their bearings and ranges.
-[*]Click [b]Apply[/b] to issue the orders with your adjustments.
 [/olist]
 Only editable followers are included, in the order shown in the station list.
 
@@ -46,19 +51,20 @@ Only editable followers are included, in the order shown in the station list.
 [*]For regular spacing, enable [b]Snap[/b] below the plot and choose the bearing and range options.
 [*]Drag the dot to the desired position. Release it to update the ship's bearing and range in the list.
 [*]Repeat this for all ships you want to update.
-[*]Click [b]Apply[/b] to update the ships' current waypoints.
 [/olist]
 [b]Enter a bearing and range in the station list[/b]
 [olist]
 [*]Click a ship's [b]Bearing[/b] field and enter an angle in degrees. In bow-relative mode, [b]45[/b] puts the station to starboard and [b]-45[/b] puts it to port.
 [*]Press [b]Tab[/b] to move to [b]Range[/b] and enter the distance from the leader in nautical miles.
 [*]Use [b]Tab[/b] and [b]Shift+Tab[/b] to move between editable fields. You can also drag first, then fine-tune just one of the coordinates.
-[*]Continue until you've entered all your changes.
-[*]Click [b]Apply[/b] to update the ships' current waypoints.
+[*]Press [b]Enter[/b] to finish editing a field.
 [/olist]
 
-[h2]Applying changes[/h2]
+[h2]Applying changes during battle[/h2]
 [b]Apply[/b] replaces waypoints for ships whose stations you edited. [b]Changing the bearing reference replaces waypoints for all followers[/b], even if you leave their coordinates untouched.
+
+[h2]Applying changes on the campaign map[/h2]
+Formations on the campaign map are automatically updated by the game after every change.
 
 [b]Revert[/b] discards pending edits.
 
